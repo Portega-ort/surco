@@ -5,19 +5,14 @@ import { genreLabel, sectionTitle } from "../formats";
 import type { Format, Genre, Mood, RecordItem } from "../types";
 import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
 import { Jukebox } from "./Jukebox";
-import { Cover, RecordCard } from "./RecordCard";
+import { FilterBar } from "./FilterBar";
+import { Cover } from "./Cover";
+import { RecordTile } from "./RecordTile";
 import { RecordDetail } from "./RecordDetail";
 import { RecordSheet } from "./RecordSheet";
 import { ConfirmSheet } from "./Sheet";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-const chip = (active: boolean) =>
-  `rounded-full border px-3 py-1.5 text-sm transition-colors ${
-    active
-      ? "border-(--accent) bg-(--accent) text-neutral-950"
-      : "border-neutral-700 text-neutral-300 hover:border-neutral-500"
-  }`;
 
 /**
  * Una sección de la colección. Con `format = null` es la pantalla principal
@@ -177,37 +172,7 @@ export function Section({
         </button>
       </header>
 
-      <section className="mt-6 space-y-3">
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-          <button className={`shrink-0 ${chip(moodFilter === null)}`} onClick={() => setMoodFilter(null)}>
-            Todos los moods
-          </button>
-          {moods.map((m) => (
-            <button key={m.id} className={`shrink-0 ${chip(moodFilter === m.id)}`} onClick={() => setMoodFilter(m.id)}>
-              {m.name}
-            </button>
-          ))}
-          <button className={`shrink-0 ${chip(false)}`} onClick={onAddMood}>
-            + mood
-          </button>
-        </div>
-        {genres.length > 0 && (
-          <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-            <span className="shrink-0 text-xs uppercase tracking-widest text-neutral-500">Género</span>
-            <button className={`shrink-0 ${chip(genreFilter === null)}`} onClick={() => setGenreFilter(null)}>
-              Todos
-            </button>
-            {genres.map((g) => (
-              <button
-                key={g.id}
-                className={`shrink-0 ${chip(genreFilter === g.id)}`}
-                onClick={() => setGenreFilter(genreFilter === g.id ? null : g.id)}
-              >
-                {genreLabel(g.name)} <span className="opacity-60">{g.recordCount}</span>
-              </button>
-            ))}
-          </div>
-        )}
+      <section className="mt-5 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <motion.button
             whileTap={{ scale: 0.95 }}
@@ -231,6 +196,32 @@ export function Section({
             >
               Eliminar formato
             </button>
+          )}
+        </div>
+        <div className="space-y-2 pt-1">
+          <FilterBar
+            label="Mood"
+            items={moods.map((m) => ({ id: m.id, label: m.name }))}
+            value={moodFilter}
+            onChange={setMoodFilter}
+            limit={6}
+            extra={
+              <button
+                onClick={onAddMood}
+                className="shrink-0 rounded-full border border-dashed border-neutral-800 px-2.5 py-1 text-xs text-neutral-500 hover:border-neutral-600 hover:text-neutral-300"
+              >
+                + mood
+              </button>
+            }
+          />
+          {genres.length > 0 && (
+            <FilterBar
+              label="Género"
+              items={genres.map((g) => ({ id: g.id, label: genreLabel(g.name), count: g.recordCount }))}
+              value={genreFilter}
+              onChange={setGenreFilter}
+              limit={6}
+            />
           )}
         </div>
       </section>
@@ -290,17 +281,15 @@ export function Section({
           )}
         </div>
       ) : (
-        <ul className="mt-6 grid gap-3 lg:grid-cols-2">
+        <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
           <AnimatePresence initial={false}>
             {records?.map((r, i) => (
-              <RecordCard
+              <RecordTile
                 key={r.id}
                 record={r}
                 format={byId.get(r.formatId)}
                 showFormat={format === null}
-                moods={moods}
                 index={i}
-                onToggleMood={(m) => toggleMood(r, m)}
                 onOpen={() => setOpenId(r.id)}
               />
             ))}

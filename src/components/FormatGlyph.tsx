@@ -5,7 +5,8 @@ import type { Shape } from "../types";
 
 interface Props {
   shape: Shape;
-  size?: number;
+  /** En px, o una medida CSS (p. ej. "100%") para llenar su caja. */
+  size?: number | string;
   /** Gira el disco o las bobinas, como si estuviera sonando. */
   playing?: boolean;
 }

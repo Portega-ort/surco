@@ -4,7 +4,7 @@ import { api } from "../api";
 import { ACCENT, accentVar, genreLabel } from "../formats";
 import type { Format, Mood, RecordItem, Track } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
-import { Cover } from "./RecordCard";
+import { Cover } from "./Cover";
 import { Sheet, ghostButton, primaryButton } from "./Sheet";
 
 const duration = (ms: number) => {

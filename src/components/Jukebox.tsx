@@ -13,7 +13,7 @@ import { api } from "../api";
 import { ACCENT, accentVar, genreLabel, sectionTitle } from "../formats";
 import type { Format, Genre, Mood, RecordItem, Shape } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
-import { Cover } from "./RecordCard";
+import { Cover } from "./Cover";
 
 const PICKS = 3;
 const LETTERS = ["A", "B", "C"];
