@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { ACCENT, accentVar, genreLabel } from "../formats";
+import { genreLabel, shapeAccent } from "../formats";
 import type { Format, Mood, RecordItem, Track } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
 import { Cover } from "./Cover";
@@ -70,7 +70,7 @@ export function RecordDetail({
 
   return (
     <Sheet title={record.title} hideTitle onClose={onClose}>
-      <div style={accentVar(ACCENT[shape])} className="space-y-5">
+      <div style={shapeAccent(shape)} className="space-y-5">
         <header className="flex gap-4">
           {/* Tocar la portada lleva a editarla */}
           <button
@@ -84,7 +84,7 @@ export function RecordDetail({
             </span>
           </button>
           <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="text-xl font-semibold leading-tight">{record.title}</h2>
+            <h2 className="t-display text-xl font-semibold leading-tight">{record.title}</h2>
             <p className="text-neutral-300">{record.artist}</p>
             <p className="flex items-center gap-1.5 text-sm text-neutral-500">
               <FormatGlyph shape={shape} size={16} playing={fetching} />

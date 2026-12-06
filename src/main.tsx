@@ -1,6 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import "@fontsource/anton/400.css";
+import "@fontsource-variable/work-sans";
 import "./index.css";
 import "./theme"; // aplica claro/oscuro antes del primer render
 

@@ -10,7 +10,7 @@ import {
 } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { api } from "../api";
-import { ACCENT, accentVar, genreLabel, sectionTitle } from "../formats";
+import { genreLabel, sectionTitle, shapeAccent } from "../formats";
 import type { Format, Genre, Mood, RecordItem, Shape } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
 import { Cover } from "./Cover";
@@ -200,14 +200,13 @@ export function Jukebox({
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, onClose, spin, respinOne]);
 
-  const accent = format ? ACCENT[format.shape] : ACCENT.vinyl;
   const empty = pool !== null && pool.length === 0;
   const busy = empty || !pool || phase === "spinning";
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
-      style={accentVar(accent)}
+      className="t-overlay fixed inset-0 z-50 overflow-y-auto bg-neutral-950 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
+      style={shapeAccent(format?.shape ?? "vinyl")}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -248,7 +247,7 @@ export function Jukebox({
                   key={f.id}
                   onClick={() => changeFormat(f.id)}
                   disabled={phase === "spinning"}
-                  style={accentVar(ACCENT[f.shape])}
+                  style={shapeAccent(f.shape)}
                   className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors ${
                     active ? "text-fg" : "text-neutral-500 hover:text-neutral-300"
                   }`}

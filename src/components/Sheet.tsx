@@ -5,7 +5,7 @@ export const inputClass =
   "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base outline-none focus:border-(--accent) sm:text-sm";
 
 export const primaryButton =
-  "rounded-lg bg-(--accent) px-4 py-2.5 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-40";
+  "t-btn rounded-lg bg-(--accent) px-4 py-2.5 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-40";
 
 export const ghostButton = "rounded-lg px-4 py-2.5 text-sm text-neutral-400 hover:text-fg";
 
@@ -43,14 +43,14 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[90dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-neutral-800 bg-neutral-950 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-6"
+        className="t-sheet max-h-[90dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-neutral-800 bg-neutral-950 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-6"
         initial={{ y: 48, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 48, opacity: 0 }}
         transition={{ type: "spring", damping: 30, stiffness: 340 }}
         onClick={(e) => e.stopPropagation()}
       >
-        {!hideTitle && <h2 className="text-lg font-semibold">{title}</h2>}
+        {!hideTitle && <h2 className="t-display text-lg font-semibold">{title}</h2>}
         {children}
       </motion.div>
     </motion.div>

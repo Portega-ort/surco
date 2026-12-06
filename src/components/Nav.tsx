@@ -1,8 +1,8 @@
 import { motion } from "motion/react";
-import { ACCENT, HOME_ACCENT, accentVar, sectionTitle } from "../formats";
+import { sectionTitle, shapeAccent } from "../formats";
 import type { Format } from "../types";
 import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
-import { ThemeToggle } from "./ThemeToggle";
+import { ThemePicker, ThemeToggle } from "./ThemeToggle";
 
 export type View = "home" | number;
 
@@ -18,14 +18,14 @@ const items = (formats: Format[]) => [
     view: "home" as View,
     label: "Inicio",
     count: formats.reduce((n, f) => n + f.recordCount, 0),
-    accent: HOME_ACCENT,
+    accent: shapeAccent("home"),
     icon: (size: number) => <HomeGlyph size={size} />,
   },
   ...formats.map((f) => ({
     view: f.id as View,
     label: sectionTitle(f),
     count: f.recordCount,
-    accent: ACCENT[f.shape],
+    accent: shapeAccent(f.shape),
     icon: (size: number) => <FormatGlyph shape={f.shape} size={size} />,
   })),
 ];
@@ -33,39 +33,41 @@ const items = (formats: Format[]) => [
 /** Escritorio y tablet: barra lateral. */
 export function Sidebar({ formats, view, onNavigate, onAddFormat }: NavProps) {
   return (
-    <nav className="hidden w-56 shrink-0 flex-col gap-1 border-r border-neutral-900 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:flex">
-      <p className="px-3 pb-3 pt-1 text-lg font-semibold tracking-tight">Surco</p>
+    <nav className="t-sidebar hidden w-56 shrink-0 flex-col gap-1 border-r border-neutral-900 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:flex">
+      <p className="t-brand px-3 pb-3 pt-1 text-lg font-semibold tracking-tight">Surco</p>
       {items(formats).map((it) => {
         const active = it.view === view;
         return (
           <button
             key={String(it.view)}
             onClick={() => onNavigate(it.view)}
-            style={accentVar(it.accent)}
-            className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+            style={it.accent}
+            aria-current={active ? "page" : undefined}
+            className={`t-nav-item relative flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
               active ? "text-fg" : "text-neutral-400 hover:text-neutral-200"
             }`}
           >
             {active && (
               <motion.span
                 layoutId="sidebar-active"
-                className="absolute inset-0 rounded-lg border border-(--accent)/40 bg-(--accent)/10"
+                className="t-nav-active absolute inset-0 rounded-lg border border-(--accent)/40 bg-(--accent)/10"
                 transition={{ type: "spring", damping: 30, stiffness: 380 }}
               />
             )}
             <span className="relative">{it.icon(22)}</span>
             <span className="relative flex-1 truncate">{it.label}</span>
-            <span className="relative text-xs tabular-nums text-neutral-500">{it.count}</span>
+            <span className="t-muted relative font-sans text-xs tabular-nums text-neutral-500">{it.count}</span>
           </button>
         );
       })}
       <button
         onClick={onAddFormat}
-        className="mt-2 rounded-lg border border-dashed border-neutral-800 px-3 py-2 text-left text-sm text-neutral-500 hover:border-neutral-600 hover:text-neutral-300"
+        className="t-muted mt-2 rounded-lg border border-dashed border-neutral-800 px-3 py-2 text-left text-sm text-neutral-500 hover:border-neutral-600 hover:text-neutral-300"
       >
         + Formato personalizado
       </button>
-      <div className="mt-auto pt-4">
+      <div className="mt-auto space-y-2 pt-4">
+        <ThemePicker />
         <ThemeToggle />
       </div>
     </nav>
@@ -75,7 +77,7 @@ export function Sidebar({ formats, view, onNavigate, onAddFormat }: NavProps) {
 /** Móvil: pestañas abajo, con scroll horizontal si hay muchos formatos. */
 export function BottomBar({ formats, view, onNavigate, onAddFormat }: NavProps) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-900 bg-neutral-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+    <nav className="t-bottombar fixed inset-x-0 bottom-0 z-40 border-t border-neutral-900 bg-neutral-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       <div className="no-scrollbar flex overflow-x-auto px-1">
         {items(formats).map((it) => {
           const active = it.view === view;
@@ -83,7 +85,7 @@ export function BottomBar({ formats, view, onNavigate, onAddFormat }: NavProps) 
             <button
               key={String(it.view)}
               onClick={() => onNavigate(it.view)}
-              style={accentVar(it.accent)}
+              style={it.accent}
               className={`relative flex min-w-[4.5rem] flex-1 flex-col items-center gap-1 px-2 py-2 text-[11px] ${
                 active ? "text-fg" : "text-neutral-500"
               }`}

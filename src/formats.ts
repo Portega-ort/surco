@@ -1,14 +1,26 @@
 import type { CSSProperties } from "react";
 import type { Format, Shape } from "./types";
 
-/** Color de acento de cada sección. Se aplica con la variable CSS --accent. */
+/**
+ * Color de acento de cada sección. Son variables CSS (index.css) para que
+ * cada tema pueda cambiarlos; se aplican con la variable --accent.
+ */
 export const ACCENT: Record<Shape, string> = {
-  vinyl: "#f59e0b",
-  cd: "#38bdf8",
-  cassette: "#fb7185",
-  other: "#a78bfa",
+  vinyl: "var(--c-vinyl)",
+  cd: "var(--c-cd)",
+  cassette: "var(--c-cassette)",
+  other: "var(--c-other)",
 };
-export const HOME_ACCENT = "#fb923c";
+export const HOME_ACCENT = "var(--c-home)";
+
+/** Texto legible encima de cada acento (botones rellenos, bloques de color). */
+const ON_ACCENT: Record<Shape | "home", string> = {
+  vinyl: "var(--on-vinyl)",
+  cd: "var(--on-cd)",
+  cassette: "var(--on-cassette)",
+  other: "var(--on-other)",
+  home: "var(--on-home)",
+};
 
 export const SHAPES: { value: Shape; label: string }[] = [
   { value: "vinyl", label: "Disco" },
@@ -29,4 +41,9 @@ export const sectionTitle = (f: Format) => (f.builtin ? PLURAL[f.shape] ?? f.nam
 /** "alternative rock" → "Alternative rock" (se guardan en minúsculas). */
 export const genreLabel = (g: string) => g.charAt(0).toUpperCase() + g.slice(1);
 
-export const accentVar = (color: string) => ({ "--accent": color }) as CSSProperties;
+export const accentVar = (color: string, on?: string) =>
+  ({ "--accent": color, ...(on ? { "--on-accent": on } : {}) }) as CSSProperties;
+
+/** Acento (y su color de texto) de un formato, o de Inicio. */
+export const shapeAccent = (shape: Shape | "home") =>
+  accentVar(shape === "home" ? HOME_ACCENT : ACCENT[shape], ON_ACCENT[shape]);

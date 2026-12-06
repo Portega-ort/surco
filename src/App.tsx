@@ -4,10 +4,12 @@ import { api } from "./api";
 import { RecordSheet } from "./components/RecordSheet";
 import { FormatSheet } from "./components/FormatSheet";
 import { CoversBanner } from "./components/CoversBanner";
+import { GlassBackdrop } from "./components/GlassBackdrop";
+import { useTheme } from "./theme";
 import { BottomBar, Sidebar, type View } from "./components/Nav";
 import { Section } from "./components/Section";
 import { ConfirmSheet, PromptSheet } from "./components/Sheet";
-import { ACCENT, HOME_ACCENT, accentVar } from "./formats";
+import { shapeAccent } from "./formats";
 import type { Format, Mood } from "./types";
 
 type Dialog =
@@ -27,6 +29,7 @@ export default function App() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const { name: themeName } = useTheme();
   const onError = useCallback((e: unknown) => setError(String(e)), []);
   const closeDialog = useCallback(() => setDialog(null), []);
 
@@ -51,7 +54,6 @@ export default function App() {
   }, [loadMeta]);
 
   const current = view === "home" ? null : formats.find((f) => f.id === view) ?? null;
-  const accent = current ? ACCENT[current.shape] : HOME_ACCENT;
 
   // Si la sección abierta desaparece (formato borrado), volver a Inicio.
   useEffect(() => {
@@ -67,7 +69,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex h-dvh" style={accentVar(accent)}>
+      <div className="flex h-dvh" style={shapeAccent(current?.shape ?? "home")}>
+        {themeName === "glass" && <GlassBackdrop refreshKey={refreshKey} />}
         <Sidebar {...nav} />
 
         <main

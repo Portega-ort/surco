@@ -36,7 +36,7 @@ export function FilterBar({
     : items.filter((it, i) => i < limit || it.id === value);
 
   const chip = (active: boolean) =>
-    `shrink-0 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+    `t-chip shrink-0 rounded-full border px-2.5 py-1 text-xs transition-colors ${
       active
         ? "border-(--accent) bg-(--accent) text-on-accent"
         : "border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-neutral-200"

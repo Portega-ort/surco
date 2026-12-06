@@ -7,7 +7,7 @@ import {
   useTransform,
 } from "motion/react";
 import { useState, type PointerEvent } from "react";
-import { ACCENT, accentVar } from "../formats";
+import { shapeAccent } from "../formats";
 import type { Format, RecordItem, Shape } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
 import { Cover } from "./Cover";
@@ -68,7 +68,7 @@ export function RecordTile({
   return (
     <motion.li
       layout
-      style={accentVar(ACCENT[shape])}
+      style={shapeAccent(shape)}
       // "Desempaque": cada disco cae a su sitio, escalonado.
       initial={{ opacity: 0, y: 28, rotateX: 28, scale: 0.92 }}
       animate={{
@@ -89,11 +89,11 @@ export function RecordTile({
         whileTap={{ scale: 0.97 }}
         aria-label={`Abrir ${record.title}, de ${record.artist}`}
         style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
-        className="group relative block aspect-square w-full rounded-[5px] outline-none"
+        className="t-cover group relative block aspect-square w-full rounded-[5px] outline-none"
       >
         <Peek shape={shape} out={hover} />
 
-        <div className="relative h-full w-full overflow-hidden rounded-[5px] bg-neutral-900 shadow-[0_14px_30px_-12px_rgba(0,0,0,0.9)] ring-1 ring-white/10 transition-shadow duration-300 group-focus-visible:ring-2 group-focus-visible:ring-(--accent)">
+        <div className="t-cover relative h-full w-full overflow-hidden rounded-[5px] bg-neutral-900 shadow-[0_14px_30px_-12px_rgba(0,0,0,0.9)] ring-1 ring-white/10 transition-shadow duration-300 group-focus-visible:ring-2 group-focus-visible:ring-(--accent)">
           <Cover file={record.coverFile} shape={shape} size="fill" />
           <Packaging shape={shape} />
 

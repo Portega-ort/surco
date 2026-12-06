@@ -176,7 +176,7 @@ export function Section({
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
-      <header className="flex items-center gap-4">
+      <header className="t-header flex items-center gap-4">
         <motion.div
           key={formatId ?? "home"}
           initial={{ scale: 0.6, rotate: -90, opacity: 0 }}
@@ -190,7 +190,7 @@ export function Section({
           )}
         </motion.div>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-semibold tracking-tight">
+          <h1 className="t-h1 truncate text-2xl font-semibold tracking-tight">
             {format ? sectionTitle(format) : "Tu colección"}
           </h1>
           <p className="truncate text-sm text-neutral-500">
@@ -203,7 +203,7 @@ export function Section({
         </div>
         <button
           onClick={onAddRecord}
-          className="shrink-0 rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110"
+          className="t-btn shrink-0 rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110"
         >
           + Agregar
         </button>
@@ -221,14 +221,14 @@ export function Section({
             whileTap={{ scale: 0.95 }}
             onClick={pick}
             disabled={pickState === "shuffling"}
-            className="rounded-lg border border-(--accent) px-4 py-2 text-sm font-medium text-(--accent-ink) hover:bg-(--accent) hover:text-on-accent disabled:opacity-60"
+            className="t-btn-outline rounded-lg border border-(--accent) px-4 py-2 text-sm font-medium text-(--accent-ink) hover:bg-(--accent) hover:text-on-accent disabled:opacity-60"
           >
             {pickState === "shuffling" ? "Buscando…" : "🎲 Elígeme un disco"}
           </motion.button>
           <motion.button
             whileTap={{ scale: 0.95 }}
             onClick={() => setJukebox(true)}
-            className="rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-on-accent shadow-[0_0_18px_-6px_var(--accent)] hover:brightness-110"
+            className="t-btn rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-on-accent shadow-[0_0_18px_-6px_var(--accent)] hover:brightness-110"
           >
             🎵 Rockola
           </motion.button>
@@ -288,7 +288,7 @@ export function Section({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ type: "spring", damping: 22, stiffness: 260 }}
-            className="mt-6 flex cursor-pointer items-center gap-4 rounded-xl border border-(--accent)/60 bg-neutral-900 p-4"
+            className="t-surface mt-6 flex cursor-pointer items-center gap-4 rounded-xl border border-(--accent)/60 bg-neutral-900 p-4"
             onClick={() => setOpenId(picked.id)}
           >
             <Cover file={picked.coverFile} shape={pickedFormat?.shape ?? "other"} size={96} />
@@ -317,7 +317,7 @@ export function Section({
       {records !== null && records.length > 0 && (
         <div className="mt-7 flex flex-wrap items-center gap-2">
           {isHome && (
-            <h2 className="mr-auto text-xs font-medium uppercase tracking-widest text-neutral-500">
+            <h2 className="t-label mr-auto text-xs font-medium uppercase tracking-widest text-neutral-500">
               Toda la colección
             </h2>
           )}
@@ -331,14 +331,14 @@ export function Section({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar disco o artista"
               aria-label="Buscar"
-              className="w-full rounded-lg border border-neutral-800 bg-neutral-900 py-1.5 pl-8 pr-3 text-sm outline-none placeholder:text-neutral-600 focus:border-(--accent)/60"
+              className="t-input w-full rounded-lg border border-neutral-800 bg-neutral-900 py-1.5 pl-8 pr-3 text-sm outline-none placeholder:text-neutral-600 focus:border-(--accent)/60"
             />
           </label>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as Sort)}
             aria-label="Ordenar por"
-            className={`rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1.5 text-sm text-neutral-300 outline-none focus:border-(--accent)/60 ${isHome ? "" : "ml-auto"}`}
+            className={`t-input rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1.5 text-sm text-neutral-300 outline-none focus:border-(--accent)/60 ${isHome ? "" : "ml-auto"}`}
           >
             {SORTS.map((o) => (
               <option key={o.value} value={o.value}>

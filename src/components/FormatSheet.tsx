@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
-import { ACCENT, SHAPES, accentVar } from "../formats";
+import { SHAPES, shapeAccent } from "../formats";
 import type { Format, Shape } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
 import { Sheet, ghostButton, inputClass, primaryButton } from "./Sheet";
@@ -46,7 +46,7 @@ export function FormatSheet({
           <button
             key={s.value}
             onClick={() => setShape(s.value)}
-            style={accentVar(ACCENT[s.value])}
+            style={shapeAccent(s.value)}
             className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs transition-colors ${
               shape === s.value
                 ? "border-(--accent) bg-(--accent)/10 text-fg"

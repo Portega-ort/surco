@@ -6,13 +6,29 @@
 @theme {
   /* Texto principal y texto sobre botones del color de la sección. */
   --color-fg: var(--fg);
-  --color-on-accent: #0d0d0d;
   /* Velo de pantallas completas (rockola). */
   --color-scrim: var(--scrim);
 }
 
+/* "inline": la clase usa var(--on-accent) donde se aplica, así sigue al
+ * formato de cada elemento (cada tarjeta define su propio --on-accent). */
+@theme inline {
+  --color-on-accent: var(--on-accent, #0d0d0d);
+}
+
 :root {
   color-scheme: dark;
+  /* Acentos por formato; los temas los cambian. */
+  --c-vinyl: #f59e0b;
+  --c-cd: #38bdf8;
+  --c-cassette: #fb7185;
+  --c-other: #a78bfa;
+  --c-home: #fb923c;
+  --on-vinyl: #0d0d0d;
+  --on-cd: #0d0d0d;
+  --on-cassette: #0d0d0d;
+  --on-other: #0d0d0d;
+  --on-home: #0d0d0d;
   --bg: #0d0d0d;
   --fg: #f4f4f4;
   --text: #e8e8e8;
@@ -72,3 +88,169 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ============================================================
+ * Temas. Cada uno se activa con data-theme en <html> (theme.ts)
+ * y funciona en claro y en oscuro. Los componentes marcan sus
+ * piezas con clases t-* (t-surface, t-display, t-btn…) y aquí
+ * cada tema decide cómo se ven. Sin data-theme: Clásico.
+ * ============================================================ */
+
+/* ---------- Liquid Glass ---------- */
+:root[data-theme="glass"] {
+  --bg: #08080f;
+  --scrim: rgb(8 8 15 / 0.55);
+  --glass: rgb(255 255 255 / 0.09);
+  --glass-strong: rgb(255 255 255 / 0.16);
+  --glass-edge: rgb(255 255 255 / 0.22);
+  --glass-shine: rgb(255 255 255 / 0.38);
+  --glass-shadow: 0 18px 50px -18px rgb(0 0 0 / 0.55);
+  --color-neutral-700: rgb(255 255 255 / 0.24);
+  --color-neutral-800: rgb(255 255 255 / 0.16);
+  --color-neutral-900: rgb(255 255 255 / 0.08);
+  --color-neutral-950: rgb(16 16 28 / 0.55);
+}
+:root.light[data-theme="glass"] {
+  --bg: #eef0f7;
+  --scrim: rgb(238 240 247 / 0.6);
+  --glass: rgb(255 255 255 / 0.5);
+  --glass-strong: rgb(255 255 255 / 0.72);
+  --glass-edge: rgb(255 255 255 / 0.85);
+  --glass-shine: rgb(255 255 255 / 0.95);
+  --glass-shadow: 0 18px 50px -20px rgb(40 40 80 / 0.35);
+  --color-neutral-700: rgb(20 20 40 / 0.18);
+  --color-neutral-800: rgb(20 20 40 / 0.1);
+  --color-neutral-900: rgb(255 255 255 / 0.55);
+  --color-neutral-950: rgb(255 255 255 / 0.62);
+}
+[data-theme="glass"] {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+}
+[data-theme="glass"] body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+}
+[data-theme="glass"] :is(.t-surface, .t-sidebar, .t-bottombar, .t-sheet, .t-chip, .t-input, .t-btn-outline) {
+  background-color: var(--glass);
+  border-color: var(--glass-edge);
+  backdrop-filter: blur(26px) saturate(1.7);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-shadow);
+}
+[data-theme="glass"] .t-surface { border-radius: 22px; }
+[data-theme="glass"] .t-sheet { border-radius: 28px 28px 0 0; background-color: var(--glass-strong); }
+@media (min-width: 640px) {
+  [data-theme="glass"] .t-sheet { border-radius: 28px; }
+}
+[data-theme="glass"] .t-sidebar {
+  margin: 12px 0 12px 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 26px;
+}
+[data-theme="glass"] .t-bottombar { border-top-color: var(--glass-edge); }
+[data-theme="glass"] :is(.t-chip, .t-input, .t-btn, .t-btn-outline) { border-radius: 999px; }
+[data-theme="glass"] .t-btn {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 8px 24px -8px var(--accent);
+}
+[data-theme="glass"] .t-nav-active { border-radius: 16px; box-shadow: inset 0 1px 0 var(--glass-shine); }
+[data-theme="glass"] .t-cover { border-radius: 16px; }
+/* Pantallas completas (rockola): el cristal desenfoca lo que hay detrás. */
+[data-theme="glass"] .t-overlay {
+  backdrop-filter: blur(40px) saturate(1.6);
+  -webkit-backdrop-filter: blur(40px) saturate(1.6);
+}
+[data-theme="glass"] .t-h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; }
+
+/* ---------- Jazz editorial ---------- */
+:root[data-theme="jazz"] {
+  --bg: #121110;
+  --fg: #f6f4ef;
+  --text: #ece8df;
+  --c-vinyl: #5b8cf0;
+  --c-cd: #f2a93b;
+  --c-cassette: #ef6a33;
+  --c-other: #3fae86;
+  --c-home: #ef6a33;
+  --on-vinyl: #0b0b0b;
+  --font-display: "Anton", "Impact", "Arial Narrow", sans-serif;
+  --rule: #f6f4ef;
+  --side-bg: #000000;
+  --side-fg: #f6f4ef;
+}
+:root.light[data-theme="jazz"] {
+  --bg: #f6f4ef;
+  --fg: #111111;
+  --text: #1a1a1a;
+  --scrim: rgb(246 244 239 / 0.92);
+  --c-vinyl: #1846a3;
+  --c-cd: #e89a1c;
+  --c-cassette: #d94e14;
+  --c-other: #23785a;
+  --c-home: #d94e14;
+  --on-vinyl: #ffffff;
+  --on-cassette: #ffffff;
+  --on-home: #ffffff;
+  --on-other: #ffffff;
+  --rule: #111111;
+  --side-bg: #111111;
+  --side-fg: #f6f4ef;
+  --color-neutral-900: #efece4;
+  --color-neutral-950: #f6f4ef;
+}
+/* En claro los acentos ya son oscuros: no hace falta oscurecerlos más. */
+:root.light[data-theme="jazz"] * { --accent-ink: var(--accent); }
+[data-theme="jazz"] {
+  --font-sans: "Work Sans Variable", "Work Sans", ui-sans-serif, system-ui, sans-serif;
+}
+[data-theme="jazz"] body {
+  font-family: "Work Sans Variable", "Work Sans", ui-sans-serif, system-ui, sans-serif;
+}
+/* Todo en ángulo recto, salvo lo que es redondo de verdad (discos, puntos). */
+[data-theme="jazz"] [class*="rounded"]:not([class*="rounded-full"]) { border-radius: 0; }
+[data-theme="jazz"] :is(.t-surface, .t-sheet, .t-cover, .t-btn) { box-shadow: none; }
+[data-theme="jazz"] :is(.t-display, .t-h1) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+}
+[data-theme="jazz"] .t-h1 { font-size: clamp(2.6rem, 6vw, 4.5rem); line-height: 0.88; }
+[data-theme="jazz"] .t-header { border-bottom: 6px solid var(--rule); padding-bottom: 1rem; }
+[data-theme="jazz"] .t-label { font-weight: 700; letter-spacing: 0.2em; color: var(--text); }
+[data-theme="jazz"] :is(.t-btn, .t-btn-outline) {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+[data-theme="jazz"] .t-sidebar { background: var(--side-bg); color: var(--side-fg); border-color: transparent; }
+[data-theme="jazz"] .t-sidebar .t-brand { font-family: var(--font-display); font-weight: 400; font-size: 2.4rem; line-height: 0.9; text-transform: uppercase; }
+[data-theme="jazz"] .t-sidebar .t-nav-item {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--side-fg);
+}
+[data-theme="jazz"] .t-sidebar .t-nav-item[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 4px;
+  text-underline-offset: 6px;
+}
+[data-theme="jazz"] .t-sidebar .t-nav-active { display: none; }
+[data-theme="jazz"] .t-sidebar :is(.t-muted, .t-chip, .t-input) { color: rgb(246 244 239 / 0.6); border-color: rgb(246 244 239 / 0.25); }
+/* Tarjetas de formato: bloques de color plano con el número grande. */
+[data-theme="jazz"] .t-format-card { background: var(--accent); border: 0; color: var(--on-accent); }
+[data-theme="jazz"] .t-format-card :is(.t-muted, .t-display) { color: var(--on-accent); }
+[data-theme="jazz"] .t-format-card .t-glyph { display: none; }
+[data-theme="jazz"] .t-format-card .t-count {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1;
+}
+.t-count { display: none; }
+/* Portadas a duotono en las repisas; recuperan el color al pasar encima. */
+[data-theme="jazz"] .t-duotone { filter: grayscale(1) contrast(1.15); transition: filter 0.3s; }
+[data-theme="jazz"] .group:hover .t-duotone { filter: none; }

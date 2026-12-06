@@ -52,8 +52,11 @@ Para respaldar, copia esa carpeta entera. Nada se guarda en ninguna nube.
   lee en local con `@zxing/browser`. En iOS y Android, el escáner nativo del sistema
   (`tauri-plugin-barcode-scanner`). El texto del aviso de permiso está en
   `src-tauri/Info.plist` (macOS) y `src-tauri/Info.ios.plist` (iOS).
-- Permisos de Tauri mínimos (`core:default`): la ventana no puede leer archivos ni
-  ejecutar comandos.
+- Temas (Clásico, Liquid Glass, Jazz editorial) y modo claro/oscuro: se guardan en
+  el equipo. Las fuentes del tema Jazz (Anton y Work Sans, licencia OFL) van dentro
+  de la app; no se descarga nada de Google Fonts ni de otro servicio.
+- Permisos de Tauri mínimos (`core:default` y cambiar el tema de la ventana): la
+  ventana no puede leer archivos ni ejecutar comandos.
 
 ## Estructura
 
