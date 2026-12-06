@@ -28,7 +28,7 @@ Para respaldar, copia ese archivo.
 
 ## Privacidad
 
-- La app solo usa la red en dos momentos, ambos a petición tuya y contra MusicBrainz
+- La app solo usa la red en tres momentos, todos a petición tuya y contra MusicBrainz
   (datos abiertos, sin llave ni cuenta):
   - `lookup_barcode`, al pulsar "Buscar": envía solo el código de barras.
   - `fetch_genres`, al elegir un resultado: envía solo el identificador de MusicBrainz
@@ -38,6 +38,11 @@ Para respaldar, copia ese archivo.
 - Las portadas se cargan desde Cover Art Archive al mostrarse (guardamos solo la URL).
   Si prefieres cero red al navegar, el siguiente paso es descargarlas una vez a una
   carpeta local; la CSP en `tauri.conf.json` ya restringe qué dominios se permiten.
+- Cámara (botón 📷 al agregar o editar un disco): solo se enciende mientras escaneas
+  y las imágenes no salen de la app. En escritorio se usa la webcam y el código se
+  lee en local con `@zxing/browser`. En iOS y Android, el escáner nativo del sistema
+  (`tauri-plugin-barcode-scanner`). El texto del aviso de permiso está en
+  `src-tauri/Info.plist` (macOS) y `src-tauri/Info.ios.plist` (iOS).
 - Permisos de Tauri mínimos (`core:default`): la ventana no puede leer archivos ni
   ejecutar comandos.
 
@@ -55,8 +60,6 @@ src-tauri/migrations/   esquema SQL (records, formats, moods, genres, tracks y t
 
 ## Ideas para después
 
-- Escaneo de códigos con cámara (en Mac, con la webcam y una librería de JS;
-  en iOS/Android requiere el soporte móvil de Tauri).
 - Descargar portadas a disco local.
 - Importar/exportar CSV.
 - Moods sugeridos a partir de los géneros.

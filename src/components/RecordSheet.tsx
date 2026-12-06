@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Suspense, lazy, useState } from "react";
 import { api } from "../api";
 import { genreLabel } from "../formats";
+import { isMobile, scanNative } from "../scanner";
 import type { Candidate, Format, NewRecord, RecordItem } from "../types";
 import { Sheet, ghostButton, inputClass, primaryButton } from "./Sheet";
+
+// El lector de códigos pesa ~450 KB: solo se descarga al abrir la cámara.
+const BarcodeCamera = lazy(() => import("./BarcodeCamera").then((m) => ({ default: m.BarcodeCamera })));
 
 /** Agregar un disco nuevo o, si recibe `record`, editar uno existente. */
 export function RecordSheet({
@@ -37,17 +42,40 @@ export function RecordSheet({
 
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
-  const search = async () => {
+  const [scanning, setScanning] = useState(false);
+
+  const search = async (code = form.barcode) => {
     setBusy(true);
     setMsg(null);
     try {
-      const found = await api.lookupBarcode(form.barcode);
+      const found = await api.lookupBarcode(code);
       setCandidates(found);
       if (found.length === 0) setMsg("MusicBrainz no tiene ese código. Captura los datos a mano.");
     } catch (e) {
       setMsg(String(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Al leer un código: se escribe en el campo y se busca directamente. */
+  const scanned = (code: string) => {
+    setScanning(false);
+    set("barcode", code);
+    void search(code);
+  };
+
+  const scan = async () => {
+    setMsg(null);
+    if (!(await isMobile())) {
+      setScanning((s) => !s); // escritorio: visor de webcam dentro del formulario
+      return;
+    }
+    try {
+      const code = await scanNative();
+      if (code) scanned(code);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -123,13 +151,38 @@ export function RecordSheet({
           onChange={(e) => set("barcode", e.target.value)}
         />
         <button
-          onClick={search}
+          onClick={scan}
+          aria-label="Escanear código de barras con la cámara"
+          aria-pressed={scanning}
+          title="Escanear con la cámara"
+          className={`shrink-0 rounded-lg border px-3 text-base hover:border-(--accent) ${
+            scanning ? "border-(--accent) bg-(--accent)/10" : "border-neutral-700"
+          }`}
+        >
+          📷
+        </button>
+        <button
+          onClick={() => search()}
           disabled={busy || !form.barcode.trim()}
           className="shrink-0 rounded-lg border border-neutral-700 px-3 text-sm hover:border-(--accent) disabled:opacity-40"
         >
           {busy ? "Buscando…" : "Buscar"}
         </button>
       </div>
+      <AnimatePresence>
+        {scanning && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <Suspense fallback={<p className="py-6 text-center text-sm text-neutral-500">Preparando el lector…</p>}>
+              <BarcodeCamera onDetected={scanned} onCancel={() => setScanning(false)} />
+            </Suspense>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <p className="text-xs text-neutral-500">
         "Buscar" consulta MusicBrainz (datos abiertos) y, al elegir un resultado, sus géneros. Son las
         únicas veces que la app usa internet.

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- iOS: texto del aviso de permiso de cámara (escanear códigos de barras). -->
+	<key>NSCameraUsageDescription</key>
+	<string>Surco usa la cámara solo para leer el código de barras de tus discos. Las imágenes no se guardan ni se envían.</string>
+</dict>
+</plist>

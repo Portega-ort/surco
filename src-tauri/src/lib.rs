@@ -12,7 +12,12 @@ pub struct AppState {
 // En iOS y Android, Tauri arranca la app desde aquí en vez de main.rs.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // En móvil, el escáner nativo de códigos de barras (en escritorio se usa la webcam).
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+
+    builder
         .setup(|app| {
             // La base vive en el directorio de datos de la app de cada sistema
             // (en Mac: ~/Library/Application Support/app.surco.local/).
@@ -31,6 +36,7 @@ pub fn run() {
             commands::add_mood,
             commands::set_record_moods,
             commands::lookup_barcode,
+            commands::is_mobile,
             commands::list_formats,
             commands::add_format,
             commands::delete_format,

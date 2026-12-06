@@ -25,3 +25,8 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Escáner nativo de códigos de barras: solo existe en iOS y Android.
+# En escritorio se usa la webcam desde el frontend (@zxing/browser).
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "2"

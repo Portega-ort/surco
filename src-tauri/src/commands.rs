@@ -536,3 +536,9 @@ pub async fn delete_format(state: State<'_, AppState>, id: i64) -> CmdResult<()>
         .map_err(err)?;
     Ok(())
 }
+
+/// El frontend elige escáner según esto: nativo en móvil, webcam en escritorio.
+#[tauri::command]
+pub fn is_mobile() -> bool {
+    cfg!(mobile)
+}
