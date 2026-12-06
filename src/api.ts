@@ -12,6 +12,8 @@ import type {
   Shape,
   StorageInfo,
   Track,
+  Exported,
+  ImportPreview,
 } from "./types";
 
 export interface Filter {
@@ -105,4 +107,15 @@ export const api = {
   /** Guarda la colección actual, restaura y reinicia: si sale bien, no vuelve. */
   restoreBackup: (path: string) => invoke<void>("restore_backup", { path }),
   openBackupsDir: () => invoke<void>("open_backups_dir"),
+
+  // ---------- CSV (Surco o Discogs) ----------
+  /** Pregunta qué CSV abrir; null si se cancela. */
+  chooseCsv: () => invoke<string | null>("choose_csv"),
+  /** Lee el CSV y cuenta qué pasaría, sin tocar la colección. */
+  previewImport: (path: string) => invoke<ImportPreview>("preview_import", { path }),
+  /** Todo o nada; devuelve cuántos discos se agregaron. */
+  importCsv: (path: string, destination: "collection" | "wishlist") =>
+    invoke<number>("import_csv", { path, destination }),
+  /** Pregunta dónde guardar; null si se cancela. */
+  exportCsv: () => invoke<Exported | null>("export_csv"),
 };

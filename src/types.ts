@@ -140,3 +140,24 @@ export interface StorageInfo {
   /** En iOS/Android no se puede elegir otra carpeta. */
   canMove: boolean;
 }
+
+export interface ImportPreview {
+  source: "surco" | "discogs";
+  /** Filas leídas, válidas o no. */
+  rows: number;
+  toImport: number;
+  duplicates: number;
+  /** Los primeros errores, por fila. */
+  problems: string[];
+  problemCount: number;
+  newFormats: string[];
+  byFormat: [string, number][];
+  /** El CSV de Surco dice a qué lista va cada disco; el de Discogs no. */
+  hasDestination: boolean;
+  sample: string[];
+}
+
+export interface Exported {
+  path: string;
+  records: number;
+}

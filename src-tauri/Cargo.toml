@@ -19,6 +19,8 @@ serde_json = "1"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 tokio = { version = "1", features = ["sync", "time"] }
+# Importar/exportar la colección (CSV propio y el de Discogs).
+csv = "1"
 # Respaldos: un .zip con la base y las portadas.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 

@@ -117,7 +117,12 @@ export default function App() {
               transition={{ duration: 0.18 }}
             >
               {view === "settings" && (
-                <Settings profile={profile} onProfileSaved={setProfile} onError={onError} />
+                <Settings
+                  profile={profile}
+                  onProfileSaved={setProfile}
+                  onRecordsChanged={recordsChanged}
+                  onError={onError}
+                />
               )}
               {view === "wishlist" && (
                 <Section

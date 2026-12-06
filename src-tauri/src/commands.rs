@@ -21,7 +21,7 @@ fn clean(s: Option<String>) -> Option<String> {
 const SEP: char = '\u{1f}';
 
 /// Normaliza géneros: minúsculas, sin espacios sobrantes, sin repetidos, máximo 10.
-fn clean_genres(genres: Vec<String>) -> Vec<String> {
+pub(crate) fn clean_genres(genres: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for g in genres {
         let g = g.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
@@ -235,7 +235,7 @@ fn required(rec: &NewRecord) -> CmdResult<(String, String)> {
 }
 
 /// Reemplaza los géneros de un disco, creando los que no existan.
-async fn save_genres(
+pub(crate) async fn save_genres(
     tx: &mut sqlx::SqliteConnection,
     record_id: i64,
     genres: Vec<String>,
