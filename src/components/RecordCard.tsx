@@ -8,13 +8,24 @@ import { FormatGlyph } from "./FormatGlyph";
  * Portada guardada en el equipo (protocolo cover://). Nunca se carga de internet:
  * si aún no se descargó, se muestra el icono del formato.
  */
-export function Cover({ file, shape, size }: { file: string | null; shape: Shape; size: number }) {
-  const style = { width: size, height: size };
+export function Cover({
+  file,
+  shape,
+  size,
+}: {
+  file: string | null;
+  shape: Shape;
+  /** Tamaño en px, o "fill" para ocupar toda la caja que la contiene. */
+  size: number | "fill";
+}) {
+  const fill = size === "fill";
+  const style = fill ? undefined : { width: size, height: size };
+  const box = fill ? "h-full w-full" : "shrink-0 rounded-md";
   if (!file) {
     // Sin portada: el icono del formato hace de portada.
     return (
-      <div style={style} className="grid shrink-0 place-items-center rounded-md bg-neutral-900">
-        <FormatGlyph shape={shape} size={size * 0.6} />
+      <div style={style} className={`grid place-items-center bg-neutral-900 ${box}`}>
+        <FormatGlyph shape={shape} size={fill ? 64 : size * 0.6} />
       </div>
     );
   }
@@ -24,7 +35,7 @@ export function Cover({ file, shape, size }: { file: string | null; shape: Shape
       alt=""
       loading="lazy"
       style={style}
-      className="shrink-0 rounded-md bg-neutral-800 object-cover"
+      className={`bg-neutral-800 object-cover ${box}`}
       onError={(e) => (e.currentTarget.style.visibility = "hidden")}
     />
   );

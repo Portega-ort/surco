@@ -4,6 +4,7 @@ import { api } from "../api";
 import { genreLabel, sectionTitle } from "../formats";
 import type { Format, Genre, Mood, RecordItem } from "../types";
 import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
+import { Jukebox } from "./Jukebox";
 import { Cover, RecordCard } from "./RecordCard";
 import { RecordDetail } from "./RecordDetail";
 import { RecordSheet } from "./RecordSheet";
@@ -54,6 +55,7 @@ export function Section({
   const [toDelete, setToDelete] = useState<RecordItem | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [editing, setEditing] = useState<RecordItem | null>(null);
+  const [jukebox, setJukebox] = useState(false);
   const byId = useMemo(() => new Map(formats.map((f) => [f.id, f])), [formats]);
 
   const filter = { moodId: moodFilter, formatId, genreId: genreFilter };
@@ -207,6 +209,13 @@ export function Section({
           >
             {pickState === "shuffling" ? "Buscando…" : "🎲 Elígeme un disco"}
           </motion.button>
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            onClick={() => setJukebox(true)}
+            className="rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-neutral-950 shadow-[0_0_18px_-6px_var(--accent)] hover:brightness-110"
+          >
+            🎵 Rockola
+          </motion.button>
           {format && !format.builtin && (
             <button
               onClick={() => onDeleteFormat(format)}
@@ -292,6 +301,16 @@ export function Section({
       )}
 
       <AnimatePresence>
+        {jukebox && (
+          <Jukebox
+            key="jukebox"
+            initialFormat={format}
+            formats={formats}
+            moods={moods}
+            onClose={() => setJukebox(false)}
+            onError={onError}
+          />
+        )}
         {opened && (
           <RecordDetail
             key="detail"
