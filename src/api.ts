@@ -33,6 +33,16 @@ export const api = {
   /** Ids de los discos cuya portada aún no está guardada en el equipo. */
   pendingCovers: () => invoke<number[]>("pending_covers"),
 
+  /** Portada propia (JPEG ya recortado). Los bytes viajan tal cual, sin JSON. */
+  setCover: (recordId: number, image: Uint8Array) =>
+    invoke<void>("set_cover", image, { headers: { "record-id": String(recordId) } }),
+
+  /** Quita la portada; no se vuelve a descargar. */
+  removeCover: (recordId: number) => invoke<void>("remove_cover", { recordId }),
+
+  /** Vuelve a la portada de MusicBrainz (red). false si la edición no tiene portada. */
+  restoreCover: (recordId: number) => invoke<boolean>("restore_cover", { recordId }),
+
   /** Descarga una portada de Cover Art Archive a la carpeta local. */
   downloadCover: (recordId: number) => invoke<"saved" | "unavailable">("download_cover", { recordId }),
 

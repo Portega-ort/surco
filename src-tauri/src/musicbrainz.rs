@@ -257,7 +257,7 @@ struct MbTrack {
     length: Option<i64>,
 }
 
-fn check_mbid(mbid: &str) -> Result<(), String> {
+pub(crate) fn check_mbid(mbid: &str) -> Result<(), String> {
     // El mbid acaba en la URL: solo se acepta con forma de UUID.
     let ok = mbid.len() == 36 && mbid.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
     if ok {

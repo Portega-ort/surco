@@ -42,6 +42,8 @@ Para respaldar, copia esa carpeta entera. Nada se guarda en ninguna nube.
   - Al guardar un disco enlazado a MusicBrainz, su portada se descarga una vez de Cover
     Art Archive a `covers/` (solo se envía el identificador público del disco). Si
     estabas sin conexión, queda pendiente y se descarga sola al abrir la app.
+- También puedes poner una portada propia al editar un disco (archivo, arrastrar, pegar
+  o, en el móvil, una foto). Se recorta a 800×800 y se guarda solo en `covers/`.
 - Las portadas se muestran solo desde `covers/`, con el protocolo propio `cover://`
   (que no sirve nada fuera de esa carpeta). La CSP de `tauri.conf.json` no permite
   imágenes de internet: navegar la colección no hace ninguna petición.

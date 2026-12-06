@@ -72,7 +72,17 @@ export function RecordDetail({
     <Sheet title={record.title} hideTitle onClose={onClose}>
       <div style={accentVar(ACCENT[shape])} className="space-y-5">
         <header className="flex gap-4">
-          <Cover file={record.coverFile} shape={shape} size={128} />
+          {/* Tocar la portada lleva a editarla */}
+          <button
+            onClick={onEdit}
+            aria-label="Cambiar portada"
+            className="group relative shrink-0 self-start overflow-hidden rounded-md"
+          >
+            <Cover file={record.coverFile} shape={shape} size={128} />
+            <span className="absolute inset-0 grid place-items-center bg-black/55 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              Cambiar portada
+            </span>
+          </button>
           <div className="min-w-0 flex-1 space-y-1">
             <h2 className="text-xl font-semibold leading-tight">{record.title}</h2>
             <p className="text-neutral-300">{record.artist}</p>

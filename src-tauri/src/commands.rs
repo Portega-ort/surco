@@ -598,3 +598,31 @@ pub async fn download_cover(state: State<'_, AppState>, record_id: i64) -> CmdRe
         false => Ok(CoverStatus::Unavailable),
     }
 }
+
+/// Portada propia. La imagen llega como bytes en el cuerpo de la petición
+/// (sin pasar por JSON) y el id del disco en la cabecera `record-id`.
+#[tauri::command]
+pub async fn set_cover(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> CmdResult<()> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Se esperaba una imagen".into());
+    };
+    let record_id: i64 = request
+        .headers()
+        .get("record-id")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok())
+        .ok_or("Falta el disco")?;
+    let bytes = bytes.clone();
+    covers::set_custom(&state.pool, &state.covers_dir, record_id, &bytes).await
+}
+
+#[tauri::command]
+pub async fn remove_cover(state: State<'_, AppState>, record_id: i64) -> CmdResult<()> {
+    covers::remove(&state.pool, &state.covers_dir, record_id).await
+}
+
+/// Vuelve a la portada de MusicBrainz (Cover Art Archive). Red, solo a petición.
+#[tauri::command]
+pub async fn restore_cover(state: State<'_, AppState>, record_id: i64) -> CmdResult<bool> {
+    covers::restore(&state.pool, &state.covers_dir, record_id).await
+}

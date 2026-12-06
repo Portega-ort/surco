@@ -4,6 +4,7 @@ import { api } from "../api";
 import { genreLabel } from "../formats";
 import { isMobile, scanNative } from "../scanner";
 import type { Candidate, Format, NewRecord, RecordItem } from "../types";
+import { CoverEditor, type CoverChange } from "./CoverEditor";
 import { Sheet, ghostButton, inputClass, primaryButton } from "./Sheet";
 
 // El lector de códigos pesa ~450 KB: solo se descarga al abrir la cámara.
@@ -43,6 +44,11 @@ export function RecordSheet({
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const [scanning, setScanning] = useState(false);
+  const [cover, setCover] = useState<CoverChange>({ kind: "keep" });
+  const [saving, setSaving] = useState(false);
+  // Id del disco una vez guardado: si después falla la portada, reintentar no lo duplica.
+  const [savedId, setSavedId] = useState<number | null>(record?.id ?? null);
+  const shape = formats.find((f) => f.id === form.formatId)?.shape ?? "other";
 
   const search = async (code = form.barcode) => {
     setBusy(true);
@@ -131,17 +137,42 @@ export function RecordSheet({
       // Lo que quede escrito sin pulsar Enter también cuenta.
       genres: genreInput.trim() ? [...genres, genreInput] : genres,
     };
+    setSaving(true);
+    setMsg(null);
     try {
-      if (record) await api.updateRecord(record.id, rec);
-      else await api.addRecord(rec);
+      let id = savedId;
+      if (id === null) {
+        id = await api.addRecord(rec);
+        setSavedId(id);
+      } else {
+        await api.updateRecord(id, rec);
+      }
+      // La portada va después del disco: una imagen propia sustituye a la de MusicBrainz.
+      if (cover.kind === "image") await api.setCover(id, new Uint8Array(await cover.blob.arrayBuffer()));
+      else if (cover.kind === "remove") await api.removeCover(id);
+      else if (cover.kind === "restore" && !(await api.restoreCover(id))) {
+        setCover({ kind: "keep" });
+        setMsg("Esa edición no tiene portada en MusicBrainz. El resto de cambios ya está guardado.");
+        return;
+      }
       await onSaved();
     } catch (e) {
       setMsg(String(e));
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <Sheet title={record ? "Editar disco" : "Agregar disco"} onClose={onClose}>
+      <CoverEditor
+        currentFile={record?.coverFile ?? null}
+        shape={shape}
+        change={cover}
+        onChange={setCover}
+        canRestore={!!record && !!form.mbid}
+        remotePending={!!form.coverUrl && form.coverUrl !== (record?.coverUrl ?? "")}
+      />
       <div className="flex gap-2">
         <input
           className={inputClass}
@@ -282,8 +313,8 @@ export function RecordSheet({
         <button onClick={onClose} className={ghostButton}>
           Cancelar
         </button>
-        <button onClick={save} className={primaryButton}>
-          Guardar
+        <button onClick={save} disabled={saving} className={primaryButton}>
+          {saving ? "Guardando…" : "Guardar"}
         </button>
       </div>
     </Sheet>
