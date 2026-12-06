@@ -1,5 +1,7 @@
 # Surco
 
+[![CI](https://github.com/Portega-ort/surco/actions/workflows/ci.yml/badge.svg)](https://github.com/Portega-ort/surco/actions/workflows/ci.yml)
+
 Catálogo local de vinilos, CDs y cassettes con moods y un botón de "elígeme un disco".
 Tauri 2 + React 19 + Rust + SQLite. Sin cuentas, sin telemetría, sin servidor.
 
