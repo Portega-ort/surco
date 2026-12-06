@@ -33,7 +33,16 @@ En **Configuración → Almacenamiento** puedes ver esa ruta, abrirla y elegir o
 las portadas, comprueba la copia y se reinicia; la copia anterior se borra al arrancar.
 La carpeta elegida se recuerda en `config.json`, en la carpeta de configuración de la app.
 
-Para respaldar, copia esa carpeta entera. Nada se guarda en ninguna nube.
+### Respaldos
+
+- **Configuración → Respaldos → Guardar respaldo…** crea un `.zip` con la colección y las
+  portadas, donde tú elijas (un disco externo, otra carpeta…). Sirve también para pasar
+  tu colección a otro equipo con **Restaurar un respaldo…**; antes de restaurar, Surco
+  guarda la colección actual en `respaldos/` por si quieres volver atrás.
+- Además, una vez a la semana Surco hace un respaldo automático en `respaldos/`, dentro
+  de la carpeta de datos, y conserva los 4 más recientes. Se puede desactivar.
+
+Nada se guarda en ninguna nube.
 
 ## Privacidad
 

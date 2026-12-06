@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  BackupInfo,
+  BackupStatus,
   Candidate,
   Format,
   Genre,
@@ -88,4 +90,15 @@ export const api = {
   previewMove: (folder: string) => invoke<string>("preview_move", { folder }),
   /** Copia, verifica y reinicia la app: si sale bien, no vuelve. */
   moveData: (folder: string) => invoke<void>("move_data", { folder }),
+
+  // ---------- Respaldos ----------
+  backupStatus: () => invoke<BackupStatus>("backup_status"),
+  setAutoBackup: (enabled: boolean) => invoke<void>("set_auto_backup", { enabled }),
+  /** Pregunta dónde guardar; null si se cancela. */
+  exportBackup: () => invoke<BackupInfo | null>("export_backup"),
+  /** Pregunta qué respaldo y lo describe, sin restaurar; null si se cancela. */
+  chooseBackup: () => invoke<BackupInfo | null>("choose_backup"),
+  /** Guarda la colección actual, restaura y reinicia: si sale bien, no vuelve. */
+  restoreBackup: (path: string) => invoke<void>("restore_backup", { path }),
+  openBackupsDir: () => invoke<void>("open_backups_dir"),
 };

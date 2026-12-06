@@ -85,6 +85,24 @@ export interface Profile {
   color: string | null;
 }
 
+export interface BackupInfo {
+  path: string;
+  /** "AAAA-MM-DD HH:MM", hora local de cuando se hizo. */
+  created: string | null;
+  records: number | null;
+  covers: number;
+  appVersion: string | null;
+}
+
+export interface BackupStatus {
+  auto: boolean;
+  /** "AAAA-MM-DD" del respaldo automático más reciente. */
+  lastAuto: string | null;
+  backupsDir: string;
+  /** En móvil no hay diálogos para elegir archivos. */
+  canChoose: boolean;
+}
+
 export interface StorageInfo {
   dataDir: string;
   defaultDir: string;

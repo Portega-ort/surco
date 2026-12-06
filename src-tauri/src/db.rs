@@ -2,6 +2,15 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::SqlitePool;
 use std::path::PathBuf;
 
+/// Las migraciones de esta versión de la app.
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+/// Versión de base más nueva que entiende esta app (para no restaurar un
+/// respaldo hecho con una versión posterior).
+pub fn latest_migration() -> i64 {
+    MIGRATOR.iter().map(|m| m.version).max().unwrap_or(0)
+}
+
 pub async fn init(path: PathBuf) -> Result<SqlitePool, sqlx::Error> {
     let opts = SqliteConnectOptions::new()
         .filename(path)
@@ -15,7 +24,7 @@ pub async fn init(path: PathBuf) -> Result<SqlitePool, sqlx::Error> {
         .connect_with(opts)
         .await?;
 
-    sqlx::migrate!("./migrations").run(&pool).await?;
+    MIGRATOR.run(&pool).await?;
 
     // Ajustes del usuario (p. ej. el perfil local), clave → valor. Se crea aquí
     // y no como migración: una tabla nueva e independiente no necesita orden, y
