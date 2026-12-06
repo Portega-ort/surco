@@ -75,7 +75,7 @@ export default function App() {
           className="flex-1 overflow-y-auto pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"
         >
           {error && (
-            <p className="mx-4 mt-4 rounded-lg border border-red-900 bg-red-950 p-3 text-sm text-red-200 sm:mx-6">
+            <p className="mx-4 mt-4 rounded-lg border border-red-900 bg-red-950 p-3 text-sm text-red-200 light:border-red-200 light:bg-red-50 light:text-red-800 sm:mx-6">
               {error}{" "}
               <button className="underline" onClick={() => setError(null)}>
                 cerrar
@@ -103,6 +103,7 @@ export default function App() {
                   onAddRecord={() => setDialog({ kind: "addRecord" })}
                   onAddMood={() => setDialog({ kind: "addMood" })}
                   onDeleteFormat={(format) => setDialog({ kind: "deleteFormat", format })}
+                  onNavigate={(f) => navigate(f.id)}
                   onError={onError}
                 />
               )}

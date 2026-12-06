@@ -90,11 +90,11 @@ export function CoversBanner({ pending, onProgress }: { pending: number[]; onPro
               </button>
             )}
             {!running && finished && pending.length === 0 && (
-              <button onClick={() => setFinished(null)} className="text-xs text-neutral-500 hover:text-white">
+              <button onClick={() => setFinished(null)} className="text-xs text-neutral-500 hover:text-fg">
                 cerrar
               </button>
             )}
-            {failed > 0 && running && <span className="text-xs text-amber-300">{failed} con error</span>}
+            {failed > 0 && running && <span className="text-xs text-amber-300 light:text-amber-700">{failed} con error</span>}
           </div>
         </motion.div>
       )}

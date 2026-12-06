@@ -134,7 +134,7 @@ export function CoverEditor({
                   <Cover file={currentFile} shape={shape} size="fill" />
                 </div>
               )}
-              <span className="absolute inset-0 grid place-items-center bg-black/55 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100">
+              <span className="absolute inset-0 grid place-items-center bg-black/55 text-xs text-white font-medium opacity-0 transition-opacity group-hover:opacity-100">
                 {dragOver ? "Suelta aquí" : "Cambiar"}
               </span>
             </button>
@@ -142,14 +142,14 @@ export function CoverEditor({
             <div className="min-w-0 flex-1 space-y-1.5">
               <p className="text-xs uppercase tracking-widest text-neutral-500">Portada</p>
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-                <button type="button" onClick={() => input.current?.click()} className="text-(--accent) hover:underline">
+                <button type="button" onClick={() => input.current?.click()} className="text-(--accent-ink) hover:underline">
                   Elegir imagen…
                 </button>
                 {canRestore && change.kind !== "restore" && (
                   <button
                     type="button"
                     onClick={() => replace({ kind: "restore" })}
-                    className="text-neutral-300 hover:text-white"
+                    className="text-neutral-300 hover:text-fg"
                   >
                     Usar la de MusicBrainz
                   </button>
@@ -158,7 +158,7 @@ export function CoverEditor({
                   <button
                     type="button"
                     onClick={() => replace({ kind: "remove" })}
-                    className="text-neutral-500 hover:text-red-400"
+                    className="text-neutral-500 hover:text-red-400 light:hover:text-red-600"
                   >
                     Quitar
                   </button>
@@ -167,7 +167,7 @@ export function CoverEditor({
                   <button
                     type="button"
                     onClick={() => replace({ kind: "keep" })}
-                    className="text-neutral-500 hover:text-white"
+                    className="text-neutral-500 hover:text-fg"
                   >
                     Deshacer
                   </button>
@@ -275,7 +275,7 @@ function Cropper({ src, onCancel, onDone }: { src: string; onCancel: () => void;
         {/* Guías de tercios para encuadrar */}
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,transparent_33.2%,rgba(255,255,255,0.18)_33.3%,transparent_33.5%,transparent_66.5%,rgba(255,255,255,0.18)_66.6%,transparent_66.8%),linear-gradient(to_bottom,transparent_33.2%,rgba(255,255,255,0.18)_33.3%,transparent_33.5%,transparent_66.5%,rgba(255,255,255,0.18)_66.6%,transparent_66.8%)]" />
         {!img && !error && <p className="absolute inset-0 grid place-items-center text-sm text-neutral-500">Cargando…</p>}
-        {error && <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-amber-300">{error}</p>}
+        {error && <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-amber-300 light:text-amber-700">{error}</p>}
       </div>
 
       <label className="flex w-full max-w-[240px] items-center gap-2 text-xs text-neutral-500">
@@ -295,14 +295,14 @@ function Cropper({ src, onCancel, onDone }: { src: string; onCancel: () => void;
       <p className="text-xs text-neutral-500">Arrastra para encuadrar.</p>
 
       <div className="flex gap-2">
-        <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-neutral-400 hover:text-white">
+        <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-neutral-400 hover:text-fg">
           Cancelar
         </button>
         <button
           type="button"
           onClick={apply}
           disabled={!img}
-          className="rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-neutral-950 hover:brightness-110 disabled:opacity-40"
+          className="rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-40"
         >
           Usar este recorte
         </button>

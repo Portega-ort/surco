@@ -49,7 +49,7 @@ export function FormatSheet({
             style={accentVar(ACCENT[s.value])}
             className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs transition-colors ${
               shape === s.value
-                ? "border-(--accent) bg-(--accent)/10 text-white"
+                ? "border-(--accent) bg-(--accent)/10 text-fg"
                 : "border-neutral-800 text-neutral-400 hover:border-neutral-600"
             }`}
           >
@@ -58,7 +58,7 @@ export function FormatSheet({
           </button>
         ))}
       </div>
-      {msg && <p className="text-sm text-amber-300">{msg}</p>}
+      {msg && <p className="text-sm text-amber-300 light:text-amber-700">{msg}</p>}
       <div className="flex justify-end gap-2 pt-2">
         <button onClick={onClose} className={ghostButton}>
           Cancelar

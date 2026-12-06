@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { ACCENT, HOME_ACCENT, accentVar, sectionTitle } from "../formats";
 import type { Format } from "../types";
 import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
+import { ThemeToggle } from "./ThemeToggle";
 
 export type View = "home" | number;
 
@@ -42,7 +43,7 @@ export function Sidebar({ formats, view, onNavigate, onAddFormat }: NavProps) {
             onClick={() => onNavigate(it.view)}
             style={accentVar(it.accent)}
             className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-              active ? "text-white" : "text-neutral-400 hover:text-neutral-200"
+              active ? "text-fg" : "text-neutral-400 hover:text-neutral-200"
             }`}
           >
             {active && (
@@ -64,6 +65,9 @@ export function Sidebar({ formats, view, onNavigate, onAddFormat }: NavProps) {
       >
         + Formato personalizado
       </button>
+      <div className="mt-auto pt-4">
+        <ThemeToggle />
+      </div>
     </nav>
   );
 }
@@ -81,7 +85,7 @@ export function BottomBar({ formats, view, onNavigate, onAddFormat }: NavProps) 
               onClick={() => onNavigate(it.view)}
               style={accentVar(it.accent)}
               className={`relative flex min-w-[4.5rem] flex-1 flex-col items-center gap-1 px-2 py-2 text-[11px] ${
-                active ? "text-white" : "text-neutral-500"
+                active ? "text-fg" : "text-neutral-500"
               }`}
             >
               {active && (

@@ -5,9 +5,9 @@ export const inputClass =
   "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base outline-none focus:border-(--accent) sm:text-sm";
 
 export const primaryButton =
-  "rounded-lg bg-(--accent) px-4 py-2.5 text-sm font-medium text-neutral-950 hover:brightness-110 disabled:opacity-40";
+  "rounded-lg bg-(--accent) px-4 py-2.5 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-40";
 
-export const ghostButton = "rounded-lg px-4 py-2.5 text-sm text-neutral-400 hover:text-white";
+export const ghostButton = "rounded-lg px-4 py-2.5 text-sm text-neutral-400 hover:text-fg";
 
 /**
  * Ventana modal. En móvil sube desde abajo como hoja; en escritorio aparece centrada.
@@ -125,7 +125,7 @@ export function PromptSheet({
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && void submit()}
       />
-      {msg && <p className="text-sm text-amber-300">{msg}</p>}
+      {msg && <p className="text-sm text-amber-300 light:text-amber-700">{msg}</p>}
       <div className="flex justify-end gap-2 pt-2">
         <button onClick={onClose} className={ghostButton}>
           Cancelar

@@ -125,11 +125,11 @@ export function BarcodeCamera({
         {!ready && !error && (
           <p className="absolute inset-0 grid place-items-center text-sm text-neutral-400">Abriendo cámara…</p>
         )}
-        {error && <p className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-amber-300">{error}</p>}
+        {error && <p className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-amber-300 light:text-amber-700">{error}</p>}
       </div>
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-neutral-500">Centra el código de barras en el recuadro.</p>
-        <button onClick={onCancel} className="shrink-0 text-sm text-neutral-400 hover:text-white">
+        <button onClick={onCancel} className="shrink-0 text-sm text-neutral-400 hover:text-fg">
           Cancelar
         </button>
       </div>

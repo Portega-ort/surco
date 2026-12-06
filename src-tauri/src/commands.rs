@@ -46,6 +46,7 @@ struct RecordRow {
     cover_url: Option<String>,
     cover_file: Option<String>,
     notes: Option<String>,
+    created_at: String,
     mood_ids: Option<String>,
     genres: Option<String>,
 }
@@ -64,6 +65,8 @@ pub struct Record {
     /// Archivo local en `covers/`; es lo único que muestra la interfaz.
     cover_file: Option<String>,
     notes: Option<String>,
+    /// UTC, "AAAA-MM-DD HH:MM:SS": ordena "Agregados recientemente".
+    created_at: String,
     mood_ids: Vec<i64>,
     genres: Vec<String>,
 }
@@ -85,6 +88,7 @@ impl From<RecordRow> for Record {
             cover_url: r.cover_url,
             cover_file: r.cover_file,
             notes: r.notes,
+            created_at: r.created_at,
             mood_ids,
             genres: r
                 .genres
@@ -133,7 +137,7 @@ async fn fetch(pool: &SqlitePool, f: Filter, random: bool) -> Result<Vec<Record>
         "r.artist COLLATE NOCASE, r.year, r.title COLLATE NOCASE"
     };
     let sql = format!(
-        "SELECT r.id, r.title, r.artist, r.year, r.format_id, r.barcode, r.mbid, r.cover_url, r.cover_file, r.notes,
+        "SELECT r.id, r.title, r.artist, r.year, r.format_id, r.barcode, r.mbid, r.cover_url, r.cover_file, r.notes, r.created_at,
                 (SELECT group_concat(mood_id) FROM record_moods WHERE record_id = r.id) AS mood_ids,
                 (SELECT group_concat(g.name, char(31)) FROM record_genres rg
                    JOIN genres g ON g.id = rg.genre_id WHERE rg.record_id = r.id) AS genres

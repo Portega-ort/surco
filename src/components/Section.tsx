@@ -11,6 +11,20 @@ import { RecordTile } from "./RecordTile";
 import { RecordDetail } from "./RecordDetail";
 import { RecordSheet } from "./RecordSheet";
 import { ConfirmSheet } from "./Sheet";
+import { FormatCards, RecentShelf, collectionSummary } from "./Overview";
+import { ThemeButton } from "./ThemeToggle";
+
+type Sort = "artist" | "recent" | "year" | "title";
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "artist", label: "Artista" },
+  { value: "recent", label: "Recientes" },
+  { value: "year", label: "Año" },
+  { value: "title", label: "Título" },
+];
+
+/** Sin acentos ni mayúsculas, para que "bjork" encuentre "Björk". */
+const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const byText = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -28,6 +42,7 @@ export function Section({
   onAddRecord,
   onAddMood,
   onDeleteFormat,
+  onNavigate,
   onError,
 }: {
   format: Format | null;
@@ -38,6 +53,7 @@ export function Section({
   onAddRecord: () => void;
   onAddMood: () => void;
   onDeleteFormat: (f: Format) => void;
+  onNavigate: (f: Format) => void;
   onError: (e: unknown) => void;
 }) {
   const formatId = format?.id ?? null;
@@ -53,6 +69,8 @@ export function Section({
   const [jukebox, setJukebox] = useState(false);
   // Disco abierto desde la rockola: puede no estar en la lista filtrada de la sección.
   const [fromJukebox, setFromJukebox] = useState<RecordItem | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("artist");
   const byId = useMemo(() => new Map(formats.map((f) => [f.id, f])), [formats]);
 
   const filter = { moodId: moodFilter, formatId, genreId: genreFilter };
@@ -138,6 +156,22 @@ export function Section({
     }
   };
 
+  // Búsqueda y orden en el cliente: la lista ya está cargada entera.
+  const shown = useMemo(() => {
+    if (!records) return null;
+    const q = fold(query.trim());
+    const list = q
+      ? records.filter((r) => fold(`${r.title} ${r.artist} ${r.year ?? ""}`).includes(q))
+      : [...records];
+    if (sort === "recent") list.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+    else if (sort === "year") list.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || byText(a.artist, b.artist));
+    else if (sort === "title") list.sort((a, b) => byText(a.title, b.title));
+    // "artist" ya viene así de la base de datos.
+    return list;
+  }, [records, query, sort]);
+
+  const filtering = moodFilter !== null || genreFilter !== null;
+  const isHome = format === null;
   const pickedFormat = picked ? byId.get(picked.formatId) : undefined;
 
   return (
@@ -159,18 +193,27 @@ export function Section({
           <h1 className="truncate text-2xl font-semibold tracking-tight">
             {format ? sectionTitle(format) : "Tu colección"}
           </h1>
-          <p className="text-sm text-neutral-500">
-            {records === null ? "…" : `${records.length} disco(s)`}
-            {(moodFilter !== null || genreFilter !== null) && " con este filtro"}
+          <p className="truncate text-sm text-neutral-500">
+            {records === null ? "…" : collectionSummary(records)}
+            {filtering && " con este filtro"}
           </p>
+        </div>
+        <div className="md:hidden">
+          <ThemeButton />
         </div>
         <button
           onClick={onAddRecord}
-          className="shrink-0 rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-neutral-950 hover:brightness-110"
+          className="shrink-0 rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110"
         >
           + Agregar
         </button>
       </header>
+
+      {isHome && formats.length > 0 && (
+        <div className="mt-6">
+          <FormatCards formats={formats} onOpen={onNavigate} />
+        </div>
+      )}
 
       <section className="mt-5 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -178,21 +221,21 @@ export function Section({
             whileTap={{ scale: 0.95 }}
             onClick={pick}
             disabled={pickState === "shuffling"}
-            className="rounded-lg border border-(--accent) px-4 py-2 text-sm font-medium text-(--accent) hover:bg-(--accent) hover:text-neutral-950 disabled:opacity-60"
+            className="rounded-lg border border-(--accent) px-4 py-2 text-sm font-medium text-(--accent-ink) hover:bg-(--accent) hover:text-on-accent disabled:opacity-60"
           >
             {pickState === "shuffling" ? "Buscando…" : "🎲 Elígeme un disco"}
           </motion.button>
           <motion.button
             whileTap={{ scale: 0.95 }}
             onClick={() => setJukebox(true)}
-            className="rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-neutral-950 shadow-[0_0_18px_-6px_var(--accent)] hover:brightness-110"
+            className="rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-on-accent shadow-[0_0_18px_-6px_var(--accent)] hover:brightness-110"
           >
             🎵 Rockola
           </motion.button>
           {format && !format.builtin && (
             <button
               onClick={() => onDeleteFormat(format)}
-              className="ml-auto text-xs text-neutral-600 hover:text-red-400"
+              className="ml-auto text-xs text-neutral-600 hover:text-red-400 light:hover:text-red-600"
             >
               Eliminar formato
             </button>
@@ -250,7 +293,7 @@ export function Section({
           >
             <Cover file={picked.coverFile} shape={pickedFormat?.shape ?? "other"} size={96} />
             <div className="min-w-0 flex-1">
-              <p className="text-xs uppercase tracking-widest text-(--accent)">Esta noche toca</p>
+              <p className="text-xs uppercase tracking-widest text-(--accent-ink)">Esta noche toca</p>
               <p className="truncate text-xl font-semibold">{picked.title}</p>
               <p className="truncate text-neutral-300">
                 {picked.artist}
@@ -267,7 +310,53 @@ export function Section({
         )}
       </AnimatePresence>
 
-      {records !== null && records.length === 0 ? (
+      {isHome && !filtering && records && (
+        <RecentShelf records={records} byId={byId} onOpen={(r) => setOpenId(r.id)} />
+      )}
+
+      {records !== null && records.length > 0 && (
+        <div className="mt-7 flex flex-wrap items-center gap-2">
+          {isHome && (
+            <h2 className="mr-auto text-xs font-medium uppercase tracking-widest text-neutral-500">
+              Toda la colección
+            </h2>
+          )}
+          <label className={`relative ${isHome ? "w-full sm:w-56" : "flex-1 sm:max-w-xs"}`}>
+            <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500">
+              ⌕
+            </span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar disco o artista"
+              aria-label="Buscar"
+              className="w-full rounded-lg border border-neutral-800 bg-neutral-900 py-1.5 pl-8 pr-3 text-sm outline-none placeholder:text-neutral-600 focus:border-(--accent)/60"
+            />
+          </label>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as Sort)}
+            aria-label="Ordenar por"
+            className={`rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1.5 text-sm text-neutral-300 outline-none focus:border-(--accent)/60 ${isHome ? "" : "ml-auto"}`}
+          >
+            {SORTS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {shown !== null && shown.length === 0 && records!.length > 0 ? (
+        <p className="mt-10 text-center text-sm text-neutral-500">
+          Nada coincide con “{query.trim()}”.{" "}
+          <button onClick={() => setQuery("")} className="text-(--accent-ink) underline-offset-4 hover:underline">
+            Limpiar búsqueda
+          </button>
+        </p>
+      ) : records !== null && records.length === 0 ? (
         <div className="mt-12 flex flex-col items-center gap-3 text-center text-sm text-neutral-500">
           <p>
             {moodFilter !== null || genreFilter !== null
@@ -275,15 +364,15 @@ export function Section({
               : "Aún no hay discos aquí."}
           </p>
           {moodFilter === null && genreFilter === null && (
-            <button onClick={onAddRecord} className="text-(--accent) underline-offset-4 hover:underline">
+            <button onClick={onAddRecord} className="text-(--accent-ink) underline-offset-4 hover:underline">
               Agregar el primero
             </button>
           )}
         </div>
       ) : (
-        <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
+        <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
           <AnimatePresence initial={false}>
-            {records?.map((r, i) => (
+            {shown?.map((r, i) => (
               <RecordTile
                 key={r.id}
                 record={r}

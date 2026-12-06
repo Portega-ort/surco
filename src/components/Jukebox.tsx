@@ -232,7 +232,7 @@ export function Jukebox({
           <button
             onClick={onClose}
             aria-label="Cerrar rockola"
-            className="grid h-9 w-9 place-items-center rounded-full border border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-white"
+            className="grid h-9 w-9 place-items-center rounded-full border border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-fg"
           >
             ✕
           </button>
@@ -250,7 +250,7 @@ export function Jukebox({
                   disabled={phase === "spinning"}
                   style={accentVar(ACCENT[f.shape])}
                   className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors ${
-                    active ? "text-white" : "text-neutral-500 hover:text-neutral-300"
+                    active ? "text-fg" : "text-neutral-500 hover:text-neutral-300"
                   }`}
                 >
                   {active && (
@@ -300,12 +300,12 @@ export function Jukebox({
               onClick={spin}
               disabled={busy}
               whileTap={{ scale: 0.96 }}
-              className="rounded-full bg-neutral-100 px-8 py-2.5 text-sm font-semibold text-neutral-950 shadow-[0_8px_30px_-10px_var(--accent)] transition-colors hover:bg-white disabled:opacity-40"
+              className="rounded-full bg-neutral-100 px-8 py-2.5 text-sm font-semibold text-neutral-950 shadow-[0_8px_30px_-10px_var(--accent)] transition-colors hover:bg-neutral-50 disabled:opacity-40"
             >
               {phase === "spinning" ? "Girando…" : "Girar"}
             </motion.button>
             {picks.length > 0 && phase === "idle" && (
-              <button onClick={() => setPhase("results")} className="text-xs text-neutral-500 hover:text-white">
+              <button onClick={() => setPhase("results")} className="text-xs text-neutral-500 hover:text-fg">
                 Ver la última selección
               </button>
             )}
@@ -543,7 +543,7 @@ function Results({
   const free = picks.filter((p) => !p.locked).length;
   return (
     <motion.div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/75 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] backdrop-blur-md sm:grid sm:place-items-center"
+      className="fixed inset-0 z-50 overflow-y-auto bg-scrim px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] backdrop-blur-md sm:grid sm:place-items-center"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -551,7 +551,7 @@ function Results({
     >
       <div className="mx-auto w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
         <motion.p
-          className="text-center text-[11px] font-medium uppercase tracking-[0.35em] text-(--accent)"
+          className="text-center text-[11px] font-medium uppercase tracking-[0.35em] text-(--accent-ink)"
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
         >
@@ -583,14 +583,14 @@ function Results({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { delay: 0.25 + picks.length * 0.35 } }}
         >
-          <button onClick={onBack} className="rounded-full px-5 py-2.5 text-sm text-neutral-400 hover:text-white">
+          <button onClick={onBack} className="rounded-full px-5 py-2.5 text-sm text-neutral-400 hover:text-fg">
             Volver al canal
           </button>
           <motion.button
             whileTap={{ scale: 0.96 }}
             onClick={onSpinAgain}
             disabled={free === 0}
-            className="rounded-full bg-neutral-100 px-7 py-2.5 text-sm font-semibold text-neutral-950 shadow-[0_8px_30px_-10px_var(--accent)] hover:bg-white disabled:opacity-40"
+            className="rounded-full bg-neutral-100 px-7 py-2.5 text-sm font-semibold text-neutral-950 shadow-[0_8px_30px_-10px_var(--accent)] hover:bg-neutral-50 disabled:opacity-40"
           >
             {free === picks.length ? "Girar otra vez" : free === 0 ? "Todo fijado" : `Girar ${free} otra vez`}
           </motion.button>
@@ -678,7 +678,7 @@ function ResultCard({
           <IconButton label="Cambiar solo esta" disabled={pick.locked || !canRespin} onClick={onRespin} spinOnTap>
             <RespinIcon />
           </IconButton>
-          <button onClick={onOpen} className="ml-auto text-xs text-neutral-400 hover:text-(--accent)">
+          <button onClick={onOpen} className="ml-auto text-xs text-neutral-400 hover:text-(--accent-ink)">
             Ver ficha
           </button>
         </div>
@@ -744,8 +744,8 @@ function IconButton({
       title={label}
       className={`grid h-8 w-8 place-items-center rounded-full border transition-colors disabled:opacity-30 ${
         active
-          ? "border-(--accent) bg-(--accent)/15 text-(--accent)"
-          : "border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-white"
+          ? "border-(--accent) bg-(--accent)/15 text-(--accent-ink)"
+          : "border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-fg"
       }`}
     >
       {children}
@@ -795,7 +795,7 @@ function FilterRow({
               onClick={() => onChange(o.id)}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-sm transition-colors ${
                 active
-                  ? "border-(--accent)/60 bg-(--accent)/10 text-white"
+                  ? "border-(--accent)/60 bg-(--accent)/10 text-fg"
                   : "border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-neutral-200"
               }`}
             >

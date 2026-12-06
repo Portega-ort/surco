@@ -1,17 +1,68 @@
 @import "tailwindcss";
 
+/* Modo claro/oscuro: "light" o "dark" en <html> (lo pone theme.ts). */
+@custom-variant light (&:where(.light, .light *));
+
+@theme {
+  /* Texto principal y texto sobre botones del color de la sección. */
+  --color-fg: var(--fg);
+  --color-on-accent: #0d0d0d;
+  /* Velo de pantallas completas (rockola). */
+  --color-scrim: var(--scrim);
+}
+
 :root {
   color-scheme: dark;
+  --bg: #0d0d0d;
+  --fg: #f4f4f4;
+  --text: #e8e8e8;
+  --scrim: rgb(0 0 0 / 0.75);
+}
+
+/*
+ * Modo claro: la escala neutral se invierte, así todas las clases
+ * bg-neutral-900, text-neutral-400… cambian solas. Tonos cálidos, como papel.
+ */
+:root.light {
+  color-scheme: light;
+  --bg: #f7f5f1;
+  --fg: #141210;
+  --text: #24211e;
+  --scrim: rgb(247 245 241 / 0.86);
+  --color-neutral-50: #100f0e;
+  --color-neutral-100: #1c1a18;
+  --color-neutral-200: #2a2724;
+  --color-neutral-300: #3d3935;
+  --color-neutral-400: #56514c;
+  --color-neutral-500: #6d6862;
+  --color-neutral-600: #8c867f;
+  --color-neutral-700: #c9c4bc;
+  --color-neutral-800: #e0dcd5;
+  --color-neutral-900: #ffffff;
+  --color-neutral-950: #fbfaf8;
+}
+
+/*
+ * Color de la sección usado como texto: en claro se oscurece para leerse
+ * bien sobre fondo blanco. Se define en cada elemento para que siga al
+ * --accent que herede.
+ */
+* {
+  --accent-ink: var(--accent);
+}
+:root.light * {
+  --accent-ink: color-mix(in oklab, var(--accent) 62%, black);
 }
 
 html,
 body {
-  background: #0d0d0d;
-  color: #e8e8e8;
+  background: var(--bg);
+  color: var(--text);
   font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
   /* En móvil: sin rebote de la página ni resaltado gris al tocar. */
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.25s ease;
 }
 
 /* Barra de pestañas con scroll horizontal sin barra visible. */

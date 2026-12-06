@@ -126,7 +126,7 @@ export function RecordTile({
           {record.year ? ` · ${record.year}` : ""}
         </p>
         {showFormat && format && (
-          <p className="mt-1 flex items-center gap-1 text-[11px] text-(--accent)">
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-(--accent-ink)">
             <FormatGlyph shape={shape} size={11} />
             {format.name}
           </p>

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permisos mínimos: sin acceso a archivos, shell ni plugins.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-set-theme"]
 }

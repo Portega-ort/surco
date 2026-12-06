@@ -28,6 +28,8 @@ export interface RecordItem {
   /** Portada guardada en el equipo: es lo único que se muestra. */
   coverFile: string | null;
   notes: string | null;
+  /** UTC, "AAAA-MM-DD HH:MM:SS". */
+  createdAt: string;
   moodIds: number[];
   /** En minúsculas, como los da MusicBrainz. */
   genres: string[];

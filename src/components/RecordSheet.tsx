@@ -261,7 +261,7 @@ export function RecordSheet({
             {genres.map((g) => (
               <span
                 key={g}
-                className="inline-flex items-center gap-1 rounded-full border border-(--accent)/50 bg-(--accent)/10 py-1 pl-2.5 pr-1 text-xs text-(--accent)"
+                className="inline-flex items-center gap-1 rounded-full border border-(--accent)/50 bg-(--accent)/10 py-1 pl-2.5 pr-1 text-xs text-(--accent-ink)"
               >
                 {genreLabel(g)}
                 <button
@@ -291,7 +291,7 @@ export function RecordSheet({
         {form.mbid && (
           <button
             onClick={() => loadGenres(form.mbid)}
-            className="text-xs text-(--accent) underline-offset-4 hover:underline"
+            className="text-xs text-(--accent-ink) underline-offset-4 hover:underline"
           >
             Traer géneros de MusicBrainz
           </button>
@@ -307,7 +307,7 @@ export function RecordSheet({
         onChange={(e) => set("notes", e.target.value)}
       />
 
-      {msg && <p className="text-sm text-amber-300">{msg}</p>}
+      {msg && <p className="text-sm text-amber-300 light:text-amber-700">{msg}</p>}
 
       <div className="flex justify-end gap-2 pt-2">
         <button onClick={onClose} className={ghostButton}>

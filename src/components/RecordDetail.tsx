@@ -79,7 +79,7 @@ export function RecordDetail({
             className="group relative shrink-0 self-start overflow-hidden rounded-md"
           >
             <Cover file={record.coverFile} shape={shape} size={128} />
-            <span className="absolute inset-0 grid place-items-center bg-black/55 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="absolute inset-0 grid place-items-center bg-black/55 text-xs text-white font-medium opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               Cambiar portada
             </span>
           </button>
@@ -94,7 +94,7 @@ export function RecordDetail({
             {record.genres.length > 0 && (
               <div className="flex flex-wrap gap-1 pt-1">
                 {record.genres.map((g) => (
-                  <span key={g} className="rounded-full bg-(--accent)/10 px-2 py-0.5 text-xs text-(--accent)">
+                  <span key={g} className="rounded-full bg-(--accent)/10 px-2 py-0.5 text-xs text-(--accent-ink)">
                     {genreLabel(g)}
                   </span>
                 ))}
@@ -116,7 +116,7 @@ export function RecordDetail({
                   aria-pressed={on}
                   className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                     on
-                      ? "border-(--accent) bg-(--accent)/15 text-(--accent)"
+                      ? "border-(--accent) bg-(--accent)/15 text-(--accent-ink)"
                       : "border-neutral-800 text-neutral-500 hover:border-neutral-600"
                   }`}
                 >
@@ -149,7 +149,7 @@ export function RecordDetail({
               <button
                 onClick={fetchTracks}
                 disabled={fetching}
-                className="text-xs text-neutral-500 hover:text-(--accent) disabled:opacity-40"
+                className="text-xs text-neutral-500 hover:text-(--accent-ink) disabled:opacity-40"
               >
                 {fetching ? "Actualizando…" : "Actualizar"}
               </button>
@@ -163,7 +163,7 @@ export function RecordDetail({
               <button
                 onClick={fetchTracks}
                 disabled={fetching}
-                className="w-full rounded-lg border border-dashed border-neutral-700 p-3 text-sm text-neutral-400 hover:border-(--accent) hover:text-(--accent) disabled:opacity-60"
+                className="w-full rounded-lg border border-dashed border-neutral-700 p-3 text-sm text-neutral-400 hover:border-(--accent) hover:text-(--accent-ink) disabled:opacity-60"
               >
                 {fetching ? "Buscando en MusicBrainz…" : "Traer tracklist de MusicBrainz"}
               </button>
@@ -200,13 +200,13 @@ export function RecordDetail({
               ))}
             </AnimatePresence>
           )}
-          {msg && <p className="mt-2 text-sm text-amber-300">{msg}</p>}
+          {msg && <p className="mt-2 text-sm text-amber-300 light:text-amber-700">{msg}</p>}
         </section>
 
         {record.barcode && <p className="text-xs text-neutral-600">Código de barras: {record.barcode}</p>}
 
         <div className="flex items-center gap-2 pt-1">
-          <button onClick={onDelete} className="rounded-lg px-3 py-2.5 text-sm text-red-400/80 hover:text-red-400">
+          <button onClick={onDelete} className="rounded-lg px-3 py-2.5 text-sm text-red-400/80 hover:text-red-400 light:hover:text-red-600">
             Quitar
           </button>
           <div className="flex-1" />
