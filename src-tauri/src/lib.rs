@@ -2,6 +2,8 @@ mod commands;
 mod covers;
 mod db;
 mod musicbrainz;
+mod settings;
+mod storage;
 
 use sqlx::SqlitePool;
 use std::path::PathBuf;
@@ -11,6 +13,12 @@ pub struct AppState {
     pub pool: SqlitePool,
     /// Carpeta de portadas descargadas, junto a la base.
     pub covers_dir: PathBuf,
+    /// Donde están la base y las portadas (elegible en Configuración).
+    pub data_dir: PathBuf,
+    /// La carpeta de datos por defecto del sistema.
+    pub default_dir: PathBuf,
+    /// config.json: recuerda la carpeta elegida.
+    pub config_path: PathBuf,
 }
 
 // En iOS y Android, Tauri arranca la app desde aquí en vez de main.rs.
@@ -20,6 +28,9 @@ pub fn run() {
     // En móvil, el escáner nativo de códigos de barras (en escritorio se usa la webcam).
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+    // En escritorio, el diálogo nativo para elegir la carpeta de datos.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_dialog::init());
 
     builder
         // cover://localhost/<archivo> sirve las portadas guardadas, y nada más.
@@ -33,14 +44,18 @@ pub fn run() {
             }
         })
         .setup(|app| {
-            // La base vive en el directorio de datos de la app de cada sistema
-            // (en Mac: ~/Library/Application Support/app.surco.local/).
-            let dir = app.path().app_data_dir()?;
+            // Por defecto, la base vive en el directorio de datos de la app de cada
+            // sistema (en Mac: ~/Library/Application Support/app.surco.local/).
+            // Configuración permite elegir otra carpeta; se recuerda en config.json.
+            let default_dir = app.path().app_data_dir()?;
+            let config_path = app.path().app_config_dir()?.join("config.json");
+            let dir = storage::data_dir(&storage::load(&config_path), &default_dir);
+            storage::finish_pending_move(&config_path, &dir);
             std::fs::create_dir_all(&dir)?;
-            let pool = tauri::async_runtime::block_on(db::init(dir.join("surco.db")))?;
-            let covers_dir = dir.join("covers");
+            let pool = tauri::async_runtime::block_on(db::init(dir.join(storage::DB_FILE)))?;
+            let covers_dir = dir.join(storage::COVERS_DIR);
             std::fs::create_dir_all(&covers_dir)?;
-            app.manage(AppState { pool, covers_dir });
+            app.manage(AppState { pool, covers_dir, data_dir: dir, default_dir, config_path });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -66,6 +81,13 @@ pub fn run() {
             commands::update_record,
             commands::get_tracks,
             commands::fetch_tracks,
+            settings::get_profile,
+            settings::set_profile,
+            settings::storage_info,
+            settings::open_data_dir,
+            settings::choose_folder,
+            settings::preview_move,
+            settings::move_data,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Surco");

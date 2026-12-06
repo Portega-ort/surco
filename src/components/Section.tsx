@@ -12,7 +12,6 @@ import { RecordDetail } from "./RecordDetail";
 import { RecordSheet } from "./RecordSheet";
 import { ConfirmSheet } from "./Sheet";
 import { FormatCards, RecentShelf, collectionSummary } from "./Overview";
-import { ThemeButton } from "./ThemeToggle";
 
 type Sort = "artist" | "recent" | "year" | "title";
 const SORTS: { value: Sort; label: string }[] = [
@@ -197,9 +196,6 @@ export function Section({
             {records === null ? "…" : collectionSummary(records)}
             {filtering && " con este filtro"}
           </p>
-        </div>
-        <div className="md:hidden">
-          <ThemeButton />
         </div>
         <button
           onClick={onAddRecord}

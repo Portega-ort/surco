@@ -1,0 +1,189 @@
+//! Configuración: perfil local y carpeta de datos.
+
+use crate::storage;
+use crate::AppState;
+use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
+use tauri::{AppHandle, State};
+
+type CmdResult<T> = Result<T, String>;
+
+fn err<E: std::fmt::Display>(e: E) -> String {
+    e.to_string()
+}
+
+// ---------- Perfil local ----------
+
+/// Perfil del único usuario del equipo. Vive en la base, así viaja con la
+/// colección si se muda de carpeta. No tiene contraseña ni sale del equipo.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    pub name: Option<String>,
+    /// Color del avatar, "#rrggbb".
+    pub color: Option<String>,
+}
+
+async fn get_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT value FROM settings WHERE key = ?1")
+        .bind(key)
+        .fetch_optional(pool)
+        .await
+}
+
+async fn put_setting(pool: &SqlitePool, key: &str, value: Option<&str>) -> Result<(), sqlx::Error> {
+    match value {
+        Some(v) => sqlx::query(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        )
+        .bind(key)
+        .bind(v)
+        .execute(pool)
+        .await
+        .map(|_| ()),
+        None => sqlx::query("DELETE FROM settings WHERE key = ?1")
+            .bind(key)
+            .execute(pool)
+            .await
+            .map(|_| ()),
+    }
+}
+
+fn is_hex_color(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+#[tauri::command]
+pub async fn get_profile(state: State<'_, AppState>) -> CmdResult<Profile> {
+    Ok(Profile {
+        name: get_setting(&state.pool, "profile.name").await.map_err(err)?,
+        color: get_setting(&state.pool, "profile.color").await.map_err(err)?,
+    })
+}
+
+#[tauri::command]
+pub async fn set_profile(state: State<'_, AppState>, profile: Profile) -> CmdResult<Profile> {
+    let name = profile.name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+    if name.as_ref().is_some_and(|n| n.chars().count() > 40) {
+        return Err("El nombre puede tener hasta 40 caracteres".into());
+    }
+    let color = profile.color.filter(|c| is_hex_color(c));
+    put_setting(&state.pool, "profile.name", name.as_deref()).await.map_err(err)?;
+    put_setting(&state.pool, "profile.color", color.as_deref()).await.map_err(err)?;
+    Ok(Profile { name, color })
+}
+
+// ---------- Carpeta de datos ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageInfo {
+    data_dir: String,
+    default_dir: String,
+    is_default: bool,
+    db_bytes: u64,
+    covers_bytes: u64,
+    cover_count: usize,
+    /// En iOS/Android la app no puede elegir otra carpeta.
+    can_move: bool,
+}
+
+#[tauri::command]
+pub fn storage_info(state: State<'_, AppState>) -> StorageInfo {
+    let dir_bytes: u64 = [storage::DB_FILE, "surco.db-wal", "surco.db-shm"]
+        .iter()
+        .filter_map(|f| std::fs::metadata(state.data_dir.join(f)).ok())
+        .map(|m| m.len())
+        .sum();
+    let (covers_bytes, cover_count) = storage::dir_size(&state.covers_dir);
+    StorageInfo {
+        data_dir: state.data_dir.display().to_string(),
+        default_dir: state.default_dir.display().to_string(),
+        is_default: state.data_dir == state.default_dir,
+        // La base más su diario (-wal, -shm).
+        db_bytes: dir_bytes,
+        covers_bytes,
+        cover_count,
+        can_move: cfg!(desktop),
+    }
+}
+
+#[tauri::command]
+pub fn open_data_dir(state: State<'_, AppState>) -> CmdResult<()> {
+    #[cfg(desktop)]
+    return storage::reveal(&state.data_dir).map_err(err);
+    #[cfg(mobile)]
+    {
+        let _ = state;
+        Err("No disponible en el móvil".into())
+    }
+}
+
+/// Diálogo nativo para elegir carpeta. None si el usuario cancela.
+#[tauri::command]
+pub async fn choose_folder(app: AppHandle) -> CmdResult<Option<String>> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_dialog::DialogExt;
+        let picked = app
+            .dialog()
+            .file()
+            .set_title("Elige dónde guardar tu colección")
+            .blocking_pick_folder();
+        return Ok(picked
+            .and_then(|p| p.into_path().ok())
+            .map(|p| p.display().to_string()));
+    }
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Err("No disponible en el móvil".into())
+    }
+}
+
+/// Adónde iría la colección si se elige `folder` (para confirmarlo antes).
+#[tauri::command]
+pub fn preview_move(state: State<'_, AppState>, folder: String) -> CmdResult<String> {
+    let to = storage::target_for(std::path::Path::new(&folder), &state.default_dir);
+    storage::check_target(&state.data_dir, &to)?;
+    Ok(to.display().to_string())
+}
+
+/// Copia la colección a `folder` (o a la carpeta por defecto si es esa),
+/// la verifica, la deja como carpeta de datos y reinicia la app.
+#[tauri::command]
+pub async fn move_data(app: AppHandle, state: State<'_, AppState>, folder: String) -> CmdResult<()> {
+    if !cfg!(desktop) {
+        return Err("No disponible en el móvil".into());
+    }
+    let to = storage::target_for(std::path::Path::new(&folder), &state.default_dir);
+    storage::check_target(&state.data_dir, &to)?;
+    storage::copy_collection(&state.pool, &state.data_dir, &to).await?;
+
+    let cfg = storage::Config {
+        data_dir: (to != state.default_dir).then_some(to.clone()),
+        cleanup: Some(state.data_dir.clone()),
+    };
+    if let Err(e) = storage::save(&state.config_path, &cfg) {
+        storage::remove_old_copy(&to);
+        return Err(format!("No se pudo guardar la configuración: {e}"));
+    }
+    // Reabrir todo desde la carpeta nueva; la vieja se borra al arrancar.
+    state.pool.close().await;
+    app.restart();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_hex_color;
+
+    #[test]
+    fn validates_colors() {
+        assert!(is_hex_color("#f59e0b"));
+        assert!(!is_hex_color("f59e0b"));
+        assert!(!is_hex_color("#f59e0"));
+        assert!(!is_hex_color("#zzzzzz"));
+        assert!(!is_hex_color("red; x"));
+    }
+}

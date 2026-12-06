@@ -5,12 +5,14 @@ import { RecordSheet } from "./components/RecordSheet";
 import { FormatSheet } from "./components/FormatSheet";
 import { CoversBanner } from "./components/CoversBanner";
 import { GlassBackdrop } from "./components/GlassBackdrop";
+import { WelcomeSheet } from "./components/Profile";
+import { Settings } from "./components/Settings";
 import { useTheme } from "./theme";
 import { BottomBar, Sidebar, type View } from "./components/Nav";
 import { Section } from "./components/Section";
 import { ConfirmSheet, PromptSheet } from "./components/Sheet";
 import { shapeAccent } from "./formats";
-import type { Format, Mood } from "./types";
+import type { Format, Mood, Profile } from "./types";
 
 type Dialog =
   | { kind: "addRecord" }
@@ -28,6 +30,9 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [error, setError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  // La bienvenida sale una sola vez: si se salta, no vuelve a molestar.
+  const [welcome, setWelcome] = useState(false);
 
   const { name: themeName } = useTheme();
   const onError = useCallback((e: unknown) => setError(String(e)), []);
@@ -48,16 +53,31 @@ export default function App() {
     void loadMeta();
   }, [loadMeta]);
 
+  useEffect(() => {
+    api
+      .getProfile()
+      .then((p) => {
+        setProfile(p);
+        if (!p.name && !localStorage.getItem("surco.welcomed")) setWelcome(true);
+      })
+      .catch(onError);
+  }, [onError]);
+
+  const closeWelcome = () => {
+    localStorage.setItem("surco.welcomed", "1");
+    setWelcome(false);
+  };
+
   const recordsChanged = useCallback(async () => {
     setRefreshKey((k) => k + 1);
     await loadMeta(); // actualiza los contadores de cada sección
   }, [loadMeta]);
 
-  const current = view === "home" ? null : formats.find((f) => f.id === view) ?? null;
+  const current = typeof view !== "number" ? null : formats.find((f) => f.id === view) ?? null;
 
   // Si la sección abierta desaparece (formato borrado), volver a Inicio.
   useEffect(() => {
-    if (view !== "home" && formats.length > 0 && !current) setView("home");
+    if (typeof view === "number" && formats.length > 0 && !current) setView("home");
   }, [view, formats, current]);
 
   const navigate = (v: View) => {
@@ -65,7 +85,7 @@ export default function App() {
     document.getElementById("main")?.scrollTo({ top: 0 });
   };
 
-  const nav = { formats, view, onNavigate: navigate, onAddFormat: () => setDialog({ kind: "addFormat" }) };
+  const nav = { formats, view, profile, onNavigate: navigate, onAddFormat: () => setDialog({ kind: "addFormat" }) };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -96,6 +116,9 @@ export default function App() {
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.18 }}
             >
+              {view === "settings" && (
+                <Settings profile={profile} onProfileSaved={setProfile} onError={onError} />
+              )}
               {(view === "home" || current) && (
                 <Section
                   format={current}
@@ -117,6 +140,21 @@ export default function App() {
         <BottomBar {...nav} />
 
         <AnimatePresence>
+          {welcome && (
+            <WelcomeSheet
+              key="welcome"
+              onSkip={closeWelcome}
+              onSave={async (p) => {
+                try {
+                  setProfile(await api.setProfile(p));
+                  closeWelcome();
+                  return null;
+                } catch (e) {
+                  return String(e);
+                }
+              }}
+            />
+          )}
           {dialog?.kind === "addRecord" && formats.length > 0 && (
             <RecordSheet
               key="addRecord"

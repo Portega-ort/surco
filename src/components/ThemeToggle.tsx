@@ -1,31 +1,33 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { motion } from "motion/react";
 import { THEMES, useTheme, type ThemeMode, type ThemeName } from "../theme";
-import { Sheet } from "./Sheet";
 
-const OPTIONS: { mode: ThemeMode; label: string; icon: string }[] = [
+const MODES: { mode: ThemeMode; label: string; icon: string }[] = [
   { mode: "system", label: "Sistema", icon: "◐" },
   { mode: "light", label: "Claro", icon: "☀" },
   { mode: "dark", label: "Oscuro", icon: "☾" },
 ];
 
-/** Selector de modo de tres posiciones: Sistema / Claro / Oscuro. */
-export function ThemeToggle({ layoutId = "theme-toggle" }: { layoutId?: string }) {
+/**
+ * Selector de modo Sistema / Claro / Oscuro. `iconsOnly` para espacios
+ * estrechos (barra lateral): el nombre queda en el tooltip y para lectores de pantalla.
+ */
+export function ThemeToggle({ iconsOnly = false, layoutId = "theme-toggle" }: { iconsOnly?: boolean; layoutId?: string }) {
   const { mode, setMode } = useTheme();
   return (
     <div role="radiogroup" aria-label="Modo" className="t-chip flex rounded-lg border border-neutral-800 p-0.5">
-      {OPTIONS.map((o) => {
+      {MODES.map((o) => {
         const active = o.mode === mode;
         return (
           <button
             key={o.mode}
             role="radio"
             aria-checked={active}
+            aria-label={o.label}
             title={o.label}
             onClick={() => setMode(o.mode)}
-            className={`relative flex-1 rounded-md px-2 py-1 font-sans text-xs transition-colors ${
-              active ? "text-fg" : "text-neutral-500 hover:text-neutral-300"
-            }`}
+            className={`relative flex-1 rounded-md font-sans transition-colors ${
+              iconsOnly ? "grid h-7 place-items-center text-sm" : "px-3 py-1.5 text-sm"
+            } ${active ? "text-fg" : "text-neutral-500 hover:text-neutral-300"}`}
           >
             {active && (
               <motion.span
@@ -35,8 +37,8 @@ export function ThemeToggle({ layoutId = "theme-toggle" }: { layoutId?: string }
               />
             )}
             <span className="relative">
-              <span aria-hidden className="mr-1">{o.icon}</span>
-              {o.label}
+              <span aria-hidden>{o.icon}</span>
+              {!iconsOnly && <span className="ml-1.5">{o.label}</span>}
             </span>
           </button>
         );
@@ -65,18 +67,22 @@ function Swatch({ name }: { name: ThemeName }) {
   }
   return (
     <span className="flex h-full w-full items-center justify-center gap-1 bg-[#0d0d0d]">
-      <span className="h-2 w-2 rounded-full bg-[#f59e0b]" />
-      <span className="h-2 w-2 rounded-full bg-[#38bdf8]" />
-      <span className="h-2 w-2 rounded-full bg-[#fb7185]" />
+      <span className="h-1.5 w-1.5 rounded-full bg-[#f59e0b]" />
+      <span className="h-1.5 w-1.5 rounded-full bg-[#38bdf8]" />
+      <span className="h-1.5 w-1.5 rounded-full bg-[#fb7185]" />
     </span>
   );
 }
 
-/** Elección del tema: tres muestras. `wide` añade la descripción (hoja de móvil). */
-export function ThemePicker({ wide = false }: { wide?: boolean }) {
+/**
+ * Elección del tema. "icons": solo las muestras (barra lateral).
+ * "cards": muestra grande con nombre y descripción (Configuración).
+ */
+export function ThemePicker({ variant = "icons" }: { variant?: "icons" | "cards" }) {
   const { name, setName } = useTheme();
+  const cards = variant === "cards";
   return (
-    <div role="radiogroup" aria-label="Tema" className={wide ? "space-y-2" : "grid grid-cols-3 gap-1.5"}>
+    <div role="radiogroup" aria-label="Tema" className={cards ? "grid gap-3 sm:grid-cols-3" : "flex gap-1.5"}>
       {THEMES.map((t) => {
         const active = t.value === name;
         return (
@@ -84,57 +90,26 @@ export function ThemePicker({ wide = false }: { wide?: boolean }) {
             key={t.value}
             role="radio"
             aria-checked={active}
-            title={t.hint}
+            aria-label={t.label}
+            title={`${t.label}: ${t.hint}`}
             whileTap={{ scale: 0.95 }}
             onClick={() => setName(t.value)}
-            className={`flex items-center gap-2 rounded-lg border p-1 text-left font-sans transition-colors ${
-              wide ? "w-full p-2" : "flex-col"
-            } ${active ? "border-(--accent) text-fg" : "t-muted border-neutral-800 text-neutral-500 hover:border-neutral-600"}`}
+            className={`t-chip text-left font-sans transition-colors ${
+              cards ? "rounded-xl border p-2" : "flex-1 rounded-lg border-2 p-0.5"
+            } ${active ? "border-(--accent) text-fg" : "border-neutral-800 text-neutral-500 hover:border-neutral-600"}`}
           >
-            <span
-              className={`block shrink-0 overflow-hidden rounded-md ring-1 ring-black/20 ${
-                wide ? "h-10 w-16" : "h-7 w-full"
-              }`}
-            >
+            <span className={`block overflow-hidden ${cards ? "h-20 rounded-lg" : "h-6 rounded-md"}`}>
               <Swatch name={t.value} />
             </span>
-            {wide ? (
-              <span>
+            {cards && (
+              <span className="block px-1 pb-0.5 pt-2">
                 <span className="block text-sm font-medium">{t.label}</span>
                 <span className="block text-xs text-neutral-500">{t.hint}</span>
               </span>
-            ) : (
-              <span className="w-full truncate text-center text-[10px] leading-tight">{t.label}</span>
             )}
           </motion.button>
         );
       })}
     </div>
-  );
-}
-
-/** Botón redondo de móvil (no hay barra lateral): abre la hoja de Apariencia. */
-export function ThemeButton() {
-  const { resolved } = useTheme();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <motion.button
-        whileTap={{ scale: 0.9, rotate: -30 }}
-        onClick={() => setOpen(true)}
-        aria-label="Apariencia"
-        className="t-chip grid h-9 w-9 shrink-0 place-items-center rounded-full border border-neutral-800 font-sans text-neutral-400 hover:text-fg"
-      >
-        {resolved === "dark" ? "☾" : "☀"}
-      </motion.button>
-      <AnimatePresence>
-        {open && (
-          <Sheet title="Apariencia" onClose={() => setOpen(false)}>
-            <ThemePicker wide />
-            <ThemeToggle layoutId="theme-toggle-sheet" />
-          </Sheet>
-        )}
-      </AnimatePresence>
-    </>
   );
 }

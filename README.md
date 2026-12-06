@@ -23,10 +23,15 @@ Para un binario optimizado: `npm run tauri build`.
 
 ## Dónde quedan tus datos
 
-`~/Library/Application Support/app.surco.local/`:
+Por defecto, en `~/Library/Application Support/app.surco.local/`:
 
-- `surco.db`: toda la colección (un solo archivo SQLite).
+- `surco.db`: toda la colección (un solo archivo SQLite), incluido tu perfil local.
 - `covers/`: las portadas descargadas.
+
+En **Configuración → Almacenamiento** puedes ver esa ruta, abrirla y elegir otra carpeta
+(por ejemplo un disco externo). Surco crea dentro una carpeta `Surco`, copia la base y
+las portadas, comprueba la copia y se reinicia; la copia anterior se borra al arrancar.
+La carpeta elegida se recuerda en `config.json`, en la carpeta de configuración de la app.
 
 Para respaldar, copia esa carpeta entera. Nada se guarda en ninguna nube.
 
@@ -52,6 +57,7 @@ Para respaldar, copia esa carpeta entera. Nada se guarda en ninguna nube.
   lee en local con `@zxing/browser`. En iOS y Android, el escáner nativo del sistema
   (`tauri-plugin-barcode-scanner`). El texto del aviso de permiso está en
   `src-tauri/Info.plist` (macOS) y `src-tauri/Info.ios.plist` (iOS).
+- Perfil local: nombre y color, sin contraseña ni cuenta en internet.
 - Temas (Clásico, Liquid Glass, Jazz editorial) y modo claro/oscuro: se guardan en
   el equipo. Las fuentes del tema Jazz (Anton y Work Sans, licencia OFL) van dentro
   de la app; no se descarga nada de Google Fonts ni de otro servicio.

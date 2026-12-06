@@ -16,5 +16,12 @@ pub async fn init(path: PathBuf) -> Result<SqlitePool, sqlx::Error> {
         .await?;
 
     sqlx::migrate!("./migrations").run(&pool).await?;
+
+    // Ajustes del usuario (p. ej. el perfil local), clave → valor. Se crea aquí
+    // y no como migración: una tabla nueva e independiente no necesita orden, y
+    // así una base usada con esta versión sigue abriendo con versiones anteriores.
+    sqlx::query("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        .execute(&pool)
+        .await?;
     Ok(pool)
 }

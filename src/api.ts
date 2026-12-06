@@ -1,5 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Candidate, Format, Genre, Mood, NewRecord, RecordItem, Shape, Track } from "./types";
+import type {
+  Candidate,
+  Format,
+  Genre,
+  Mood,
+  NewRecord,
+  Profile,
+  RecordItem,
+  Shape,
+  StorageInfo,
+  Track,
+} from "./types";
 
 export interface Filter {
   moodId: number | null;
@@ -62,4 +73,16 @@ export const api = {
 
   /** Trae el tracklist de MusicBrainz y lo guarda para verlo sin conexión. */
   fetchTracks: (recordId: number) => invoke<Track[]>("fetch_tracks", { recordId }),
+
+  // ---------- Configuración ----------
+  getProfile: () => invoke<Profile>("get_profile"),
+  setProfile: (profile: Profile) => invoke<Profile>("set_profile", { profile }),
+  storageInfo: () => invoke<StorageInfo>("storage_info"),
+  openDataDir: () => invoke<void>("open_data_dir"),
+  /** Diálogo nativo; null si se cancela. */
+  chooseFolder: () => invoke<string | null>("choose_folder"),
+  /** Ruta final (carpeta elegida + "Surco") o error si no se puede usar. */
+  previewMove: (folder: string) => invoke<string>("preview_move", { folder }),
+  /** Copia, verifica y reinicia la app: si sale bien, no vuelve. */
+  moveData: (folder: string) => invoke<void>("move_data", { folder }),
 };

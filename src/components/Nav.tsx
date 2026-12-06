@@ -2,15 +2,18 @@ import { motion } from "motion/react";
 import { sectionTitle, shapeAccent } from "../formats";
 import type { Format } from "../types";
 import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
+import { Avatar } from "./Profile";
 import { ThemePicker, ThemeToggle } from "./ThemeToggle";
+import type { Profile } from "../types";
 
-export type View = "home" | number;
+export type View = "home" | "settings" | number;
 
 interface NavProps {
   formats: Format[];
   view: View;
   onNavigate: (v: View) => void;
   onAddFormat: () => void;
+  profile: Profile | null;
 }
 
 const items = (formats: Format[]) => [
@@ -31,7 +34,7 @@ const items = (formats: Format[]) => [
 ];
 
 /** Escritorio y tablet: barra lateral. */
-export function Sidebar({ formats, view, onNavigate, onAddFormat }: NavProps) {
+export function Sidebar({ formats, view, onNavigate, onAddFormat, profile }: NavProps) {
   return (
     <nav className="t-sidebar hidden w-56 shrink-0 flex-col gap-1 border-r border-neutral-900 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:flex">
       <p className="t-brand px-3 pb-3 pt-1 text-lg font-semibold tracking-tight">Surco</p>
@@ -68,14 +71,33 @@ export function Sidebar({ formats, view, onNavigate, onAddFormat }: NavProps) {
       </button>
       <div className="mt-auto space-y-2 pt-4">
         <ThemePicker />
-        <ThemeToggle />
+        <ThemeToggle iconsOnly />
+        <button
+          onClick={() => onNavigate("settings")}
+          aria-current={view === "settings" ? "page" : undefined}
+          className={`t-chip flex w-full items-center gap-2.5 rounded-lg border px-2 py-2 text-left transition-colors ${
+            view === "settings"
+              ? "border-(--accent)/50 bg-(--accent)/10"
+              : "border-transparent hover:border-neutral-800 hover:bg-neutral-900"
+          }`}
+        >
+          <Avatar profile={profile?.name ? profile : null} size={30} />
+          <span className="min-w-0 flex-1 font-sans">
+            <span className="block truncate text-sm font-medium">{profile?.name || "Tu perfil"}</span>
+            <span className="t-muted block text-[11px] text-neutral-500">Configuración</span>
+          </span>
+          <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="t-muted shrink-0 text-neutral-500">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
+        </button>
       </div>
     </nav>
   );
 }
 
 /** Móvil: pestañas abajo, con scroll horizontal si hay muchos formatos. */
-export function BottomBar({ formats, view, onNavigate, onAddFormat }: NavProps) {
+export function BottomBar({ formats, view, onNavigate, onAddFormat, profile }: NavProps) {
   return (
     <nav className="t-bottombar fixed inset-x-0 bottom-0 z-40 border-t border-neutral-900 bg-neutral-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       <div className="no-scrollbar flex overflow-x-auto px-1">
@@ -111,6 +133,16 @@ export function BottomBar({ formats, view, onNavigate, onAddFormat }: NavProps) 
             +
           </span>
           Formato
+        </button>
+        <button
+          onClick={() => onNavigate("settings")}
+          aria-current={view === "settings" ? "page" : undefined}
+          className={`flex min-w-[4.5rem] flex-col items-center gap-1 px-2 py-2 text-[11px] ${
+            view === "settings" ? "text-fg" : "text-neutral-500"
+          }`}
+        >
+          <Avatar profile={profile?.name ? profile : null} size={26} />
+          Ajustes
         </button>
       </div>
     </nav>

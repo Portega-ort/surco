@@ -72,3 +72,21 @@ export interface Candidate {
   format: Exclude<Shape, "other"> | null;
   coverUrl: string;
 }
+
+/** Perfil local: un solo usuario por equipo, sin contraseña. */
+export interface Profile {
+  name: string | null;
+  /** "#rrggbb" del avatar. */
+  color: string | null;
+}
+
+export interface StorageInfo {
+  dataDir: string;
+  defaultDir: string;
+  isDefault: boolean;
+  dbBytes: number;
+  coversBytes: number;
+  coverCount: number;
+  /** En iOS/Android no se puede elegir otra carpeta. */
+  canMove: boolean;
+}
