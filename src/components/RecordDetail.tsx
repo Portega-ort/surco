@@ -72,7 +72,7 @@ export function RecordDetail({
     <Sheet title={record.title} hideTitle onClose={onClose}>
       <div style={accentVar(ACCENT[shape])} className="space-y-5">
         <header className="flex gap-4">
-          <Cover url={record.coverUrl} shape={shape} size={128} />
+          <Cover file={record.coverFile} shape={shape} size={128} />
           <div className="min-w-0 flex-1 space-y-1">
             <h2 className="text-xl font-semibold leading-tight">{record.title}</h2>
             <p className="text-neutral-300">{record.artist}</p>

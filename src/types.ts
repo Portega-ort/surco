@@ -23,7 +23,10 @@ export interface RecordItem {
   formatId: number;
   barcode: string | null;
   mbid: string | null;
+  /** Origen en Cover Art Archive; solo se usa para descargarla. */
   coverUrl: string | null;
+  /** Portada guardada en el equipo: es lo único que se muestra. */
+  coverFile: string | null;
   notes: string | null;
   moodIds: number[];
   /** En minúsculas, como los da MusicBrainz. */

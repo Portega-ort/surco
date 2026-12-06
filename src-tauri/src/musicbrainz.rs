@@ -162,7 +162,7 @@ fn to_candidate(r: Release) -> Candidate {
         });
 
     Candidate {
-        cover_url: format!("https://coverartarchive.org/release/{}/front-250", r.id),
+        cover_url: format!("https://coverartarchive.org/release/{}/front-500", r.id),
         mbid: r.id,
         title: r.title,
         artist,

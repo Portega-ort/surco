@@ -30,6 +30,13 @@ export const api = {
   setRecordMoods: (recordId: number, moodIds: number[]) =>
     invoke<void>("set_record_moods", { recordId, moodIds }),
 
+  /** Discos cuya portada aún no está guardada en el equipo. */
+  pendingCovers: () => invoke<number>("pending_covers"),
+
+  /** Descarga las portadas que faltan (red, solo a petición). */
+  downloadMissingCovers: () =>
+    invoke<{ downloaded: number; unavailable: number; failed: number }>("download_missing_covers"),
+
   listFormats: () => invoke<Format[]>("list_formats"),
 
   addFormat: (name: string, shape: Shape) => invoke<Format>("add_format", { name, shape }),

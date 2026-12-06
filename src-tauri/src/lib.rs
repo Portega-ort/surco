@@ -1,12 +1,16 @@
 mod commands;
+mod covers;
 mod db;
 mod musicbrainz;
 
 use sqlx::SqlitePool;
+use std::path::PathBuf;
 use tauri::Manager;
 
 pub struct AppState {
     pub pool: SqlitePool,
+    /// Carpeta de portadas descargadas, junto a la base.
+    pub covers_dir: PathBuf,
 }
 
 // En iOS y Android, Tauri arranca la app desde aquí en vez de main.rs.
@@ -18,13 +22,25 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
 
     builder
+        // cover://localhost/<archivo> sirve las portadas guardadas, y nada más.
+        .register_uri_scheme_protocol("cover", |ctx, request| {
+            match ctx.app_handle().try_state::<AppState>() {
+                Some(state) => covers::serve(&state.covers_dir, &request),
+                None => tauri::http::Response::builder()
+                    .status(tauri::http::StatusCode::SERVICE_UNAVAILABLE)
+                    .body(Vec::new())
+                    .unwrap(),
+            }
+        })
         .setup(|app| {
             // La base vive en el directorio de datos de la app de cada sistema
             // (en Mac: ~/Library/Application Support/app.surco.local/).
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let pool = tauri::async_runtime::block_on(db::init(dir.join("surco.db")))?;
-            app.manage(AppState { pool });
+            let covers_dir = dir.join("covers");
+            std::fs::create_dir_all(&covers_dir)?;
+            app.manage(AppState { pool, covers_dir });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -37,6 +53,8 @@ pub fn run() {
             commands::set_record_moods,
             commands::lookup_barcode,
             commands::is_mobile,
+            commands::pending_covers,
+            commands::download_missing_covers,
             commands::list_formats,
             commands::add_format,
             commands::delete_format,

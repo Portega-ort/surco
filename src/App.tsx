@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { RecordSheet } from "./components/RecordSheet";
 import { FormatSheet } from "./components/FormatSheet";
+import { CoversBanner } from "./components/CoversBanner";
 import { BottomBar, Sidebar, type View } from "./components/Nav";
 import { Section } from "./components/Section";
 import { ConfirmSheet, PromptSheet } from "./components/Sheet";
@@ -19,6 +20,7 @@ type Dialog =
 export default function App() {
   const [formats, setFormats] = useState<Format[]>([]);
   const [moods, setMoods] = useState<Mood[]>([]);
+  const [pendingCovers, setPendingCovers] = useState(0);
   const [view, setView] = useState<View>("home");
   // Sube cada vez que cambian los discos, para que la sección visible recargue.
   const [refreshKey, setRefreshKey] = useState(0);
@@ -30,9 +32,10 @@ export default function App() {
 
   const loadMeta = useCallback(async () => {
     try {
-      const [f, m] = await Promise.all([api.listFormats(), api.listMoods()]);
+      const [f, m, p] = await Promise.all([api.listFormats(), api.listMoods(), api.pendingCovers()]);
       setFormats(f);
       setMoods(m);
+      setPendingCovers(p);
     } catch (e) {
       onError(e);
     }
@@ -79,6 +82,8 @@ export default function App() {
               </button>
             </p>
           )}
+
+          <CoversBanner pending={pendingCovers} onDone={recordsChanged} />
 
           <AnimatePresence mode="wait">
             <motion.div

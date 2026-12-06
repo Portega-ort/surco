@@ -23,21 +23,28 @@ Para un binario optimizado: `npm run tauri build`.
 
 ## Dónde quedan tus datos
 
-`~/Library/Application Support/app.surco.local/surco.db` (un solo archivo SQLite).
-Para respaldar, copia ese archivo.
+`~/Library/Application Support/app.surco.local/`:
+
+- `surco.db`: toda la colección (un solo archivo SQLite).
+- `covers/`: las portadas descargadas.
+
+Para respaldar, copia esa carpeta entera. Nada se guarda en ninguna nube.
 
 ## Privacidad
 
-- La app solo usa la red en tres momentos, todos a petición tuya y contra MusicBrainz
+- La app solo usa la red cuando tú lo pides, contra MusicBrainz y Cover Art Archive
   (datos abiertos, sin llave ni cuenta):
   - `lookup_barcode`, al pulsar "Buscar": envía solo el código de barras.
   - `fetch_genres`, al elegir un resultado: envía solo el identificador de MusicBrainz
     de ese disco y recibe sus géneros (los más votados por la comunidad).
   - `fetch_tracks`, al pulsar "Traer tracklist" en la ficha de un disco: envía el mismo
     identificador. El tracklist se guarda en la base y después se ve sin conexión.
-- Las portadas se cargan desde Cover Art Archive al mostrarse (guardamos solo la URL).
-  Si prefieres cero red al navegar, el siguiente paso es descargarlas una vez a una
-  carpeta local; la CSP en `tauri.conf.json` ya restringe qué dominios se permiten.
+  - Al guardar un disco enlazado a MusicBrainz, su portada se descarga una vez de Cover
+    Art Archive a `covers/`. Si estabas sin conexión, queda pendiente y aparece un aviso
+    con el botón "Descargar".
+- Las portadas se muestran solo desde `covers/`, con el protocolo propio `cover://`
+  (que no sirve nada fuera de esa carpeta). La CSP de `tauri.conf.json` no permite
+  imágenes de internet: navegar la colección no hace ninguna petición.
 - Cámara (botón 📷 al agregar o editar un disco): solo se enciende mientras escaneas
   y las imágenes no salen de la app. En escritorio se usa la webcam y el código se
   lee en local con `@zxing/browser`. En iOS y Android, el escáner nativo del sistema
@@ -54,12 +61,12 @@ src-tauri/src/
   lib.rs                arranque, estado compartido (pool de SQLite)
   db.rs                 conexión + migraciones
   commands.rs           comandos que llama el frontend
-  musicbrainz.rs        búsqueda por código de barras
+  musicbrainz.rs        búsqueda por código de barras, géneros y tracklist
+  covers.rs             descarga de portadas y protocolo cover://
 src-tauri/migrations/   esquema SQL (records, formats, moods, genres, tracks y tablas de unión)
 ```
 
 ## Ideas para después
 
-- Descargar portadas a disco local.
 - Importar/exportar CSV.
 - Moods sugeridos a partir de los géneros.

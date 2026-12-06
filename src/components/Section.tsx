@@ -240,7 +240,7 @@ export function Section({
             className="mt-6 flex cursor-pointer items-center gap-4 rounded-xl border border-(--accent)/60 bg-neutral-900 p-4"
             onClick={() => setOpenId(picked.id)}
           >
-            <Cover url={picked.coverUrl} shape={pickedFormat?.shape ?? "other"} size={96} />
+            <Cover file={picked.coverFile} shape={pickedFormat?.shape ?? "other"} size={96} />
             <div className="min-w-0 flex-1">
               <p className="text-xs uppercase tracking-widest text-(--accent)">Esta noche toca</p>
               <p className="truncate text-xl font-semibold">{picked.title}</p>

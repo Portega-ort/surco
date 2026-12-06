@@ -1,3 +1,4 @@
+use crate::covers;
 use crate::musicbrainz::{self, Candidate};
 use crate::AppState;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,7 @@ struct RecordRow {
     barcode: Option<String>,
     mbid: Option<String>,
     cover_url: Option<String>,
+    cover_file: Option<String>,
     notes: Option<String>,
     mood_ids: Option<String>,
     genres: Option<String>,
@@ -59,6 +61,8 @@ pub struct Record {
     barcode: Option<String>,
     mbid: Option<String>,
     cover_url: Option<String>,
+    /// Archivo local en `covers/`; es lo único que muestra la interfaz.
+    cover_file: Option<String>,
     notes: Option<String>,
     mood_ids: Vec<i64>,
     genres: Vec<String>,
@@ -79,6 +83,7 @@ impl From<RecordRow> for Record {
             barcode: r.barcode,
             mbid: r.mbid,
             cover_url: r.cover_url,
+            cover_file: r.cover_file,
             notes: r.notes,
             mood_ids,
             genres: r
@@ -128,7 +133,7 @@ async fn fetch(pool: &SqlitePool, f: Filter, random: bool) -> Result<Vec<Record>
         "r.artist COLLATE NOCASE, r.year, r.title COLLATE NOCASE"
     };
     let sql = format!(
-        "SELECT r.id, r.title, r.artist, r.year, r.format_id, r.barcode, r.mbid, r.cover_url, r.notes,
+        "SELECT r.id, r.title, r.artist, r.year, r.format_id, r.barcode, r.mbid, r.cover_url, r.cover_file, r.notes,
                 (SELECT group_concat(mood_id) FROM record_moods WHERE record_id = r.id) AS mood_ids,
                 (SELECT group_concat(g.name, char(31)) FROM record_genres rg
                    JOIN genres g ON g.id = rg.genre_id WHERE rg.record_id = r.id) AS genres
@@ -245,6 +250,9 @@ pub async fn add_record(state: State<'_, AppState>, rec: NewRecord) -> CmdResult
 
     save_genres(&mut tx, id, rec.genres).await.map_err(err)?;
     tx.commit().await.map_err(err)?;
+
+    // Si falla (sin conexión), el disco queda guardado y la portada pendiente.
+    let _ = covers::ensure(&state.pool, &state.covers_dir, id).await;
     Ok(id)
 }
 
@@ -253,6 +261,14 @@ pub async fn add_record(state: State<'_, AppState>, rec: NewRecord) -> CmdResult
 pub async fn update_record(state: State<'_, AppState>, id: i64, rec: NewRecord) -> CmdResult<()> {
     let (title, artist) = required(&rec)?;
     let mbid = clean(rec.mbid);
+    let cover_url = clean(rec.cover_url);
+    let old_cover_url: Option<String> =
+        sqlx::query_scalar("SELECT cover_url FROM records WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(err)?
+            .flatten();
 
     let mut tx = state.pool.begin().await.map_err(err)?;
     // Si cambia la edición de MusicBrainz, el tracklist guardado ya no corresponde.
@@ -274,7 +290,7 @@ pub async fn update_record(state: State<'_, AppState>, id: i64, rec: NewRecord) 
     .bind(rec.format_id)
     .bind(clean(rec.barcode))
     .bind(&mbid)
-    .bind(clean(rec.cover_url))
+    .bind(&cover_url)
     .bind(clean(rec.notes))
     .execute(&mut *tx)
     .await
@@ -284,11 +300,19 @@ pub async fn update_record(state: State<'_, AppState>, id: i64, rec: NewRecord) 
     }
 
     save_genres(&mut tx, id, rec.genres).await.map_err(err)?;
-    tx.commit().await.map_err(err)
+    tx.commit().await.map_err(err)?;
+
+    // Portada nueva (otro resultado de MusicBrainz): se cambia el archivo local.
+    if cover_url != old_cover_url {
+        covers::forget(&state.pool, &state.covers_dir, id).await.map_err(err)?;
+    }
+    let _ = covers::ensure(&state.pool, &state.covers_dir, id).await;
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn delete_record(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    covers::forget(&state.pool, &state.covers_dir, id).await.map_err(err)?;
     sqlx::query("DELETE FROM records WHERE id = ?1")
         .bind(id)
         .execute(&state.pool)
@@ -541,4 +565,48 @@ pub async fn delete_format(state: State<'_, AppState>, id: i64) -> CmdResult<()>
 #[tauri::command]
 pub fn is_mobile() -> bool {
     cfg!(mobile)
+}
+
+// ---------- Portadas locales ----------
+
+/// Discos con portada en internet que aún no está guardada en el equipo.
+#[tauri::command]
+pub async fn pending_covers(state: State<'_, AppState>) -> CmdResult<i64> {
+    sqlx::query_scalar("SELECT COUNT(*) FROM records WHERE cover_url IS NOT NULL AND cover_file IS NULL")
+        .fetch_one(&state.pool)
+        .await
+        .map_err(err)
+}
+
+#[derive(Serialize, Default)]
+pub struct CoverReport {
+    downloaded: i64,
+    /// Cover Art Archive no tiene portada para ese disco.
+    unavailable: i64,
+    failed: i64,
+}
+
+/// Descarga, una a una, las portadas que faltan (red, solo a petición).
+#[tauri::command]
+pub async fn download_missing_covers(state: State<'_, AppState>) -> CmdResult<CoverReport> {
+    let ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT id FROM records WHERE cover_url IS NOT NULL AND cover_file IS NULL ORDER BY id",
+    )
+    .fetch_all(&state.pool)
+    .await
+    .map_err(err)?;
+
+    let mut report = CoverReport::default();
+    for (i, id) in ids.into_iter().enumerate() {
+        if i > 0 {
+            // Sin prisas: Cover Art Archive es un servicio gratuito.
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        }
+        match covers::ensure(&state.pool, &state.covers_dir, id).await {
+            Ok(true) => report.downloaded += 1,
+            Ok(false) => report.unavailable += 1,
+            Err(_) => report.failed += 1,
+        }
+    }
+    Ok(report)
 }

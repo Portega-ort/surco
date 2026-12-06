@@ -1,11 +1,16 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { motion } from "motion/react";
 import { ACCENT, accentVar, genreLabel } from "../formats";
 import type { Format, Mood, RecordItem, Shape } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
 
-export function Cover({ url, shape, size }: { url: string | null; shape: Shape; size: number }) {
+/**
+ * Portada guardada en el equipo (protocolo cover://). Nunca se carga de internet:
+ * si aún no se descargó, se muestra el icono del formato.
+ */
+export function Cover({ file, shape, size }: { file: string | null; shape: Shape; size: number }) {
   const style = { width: size, height: size };
-  if (!url) {
+  if (!file) {
     // Sin portada: el icono del formato hace de portada.
     return (
       <div style={style} className="grid shrink-0 place-items-center rounded-md bg-neutral-900">
@@ -15,7 +20,7 @@ export function Cover({ url, shape, size }: { url: string | null; shape: Shape; 
   }
   return (
     <img
-      src={url}
+      src={convertFileSrc(file, "cover")}
       alt=""
       loading="lazy"
       style={style}
@@ -55,7 +60,7 @@ export function RecordCard({
       className="flex gap-4 rounded-xl border border-neutral-800/80 bg-neutral-900/40 p-3"
     >
       <button onClick={onOpen} aria-label={`Abrir ${record.title}`} className="shrink-0 self-start">
-        <Cover url={record.coverUrl} shape={shape} size={64} />
+        <Cover file={record.coverFile} shape={shape} size={64} />
       </button>
       <div className="min-w-0 flex-1">
         <button onClick={onOpen} className="block max-w-full truncate text-left font-medium hover:text-(--accent)">
