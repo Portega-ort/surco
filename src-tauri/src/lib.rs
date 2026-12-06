@@ -67,6 +67,7 @@ pub fn run() {
             commands::add_mood,
             commands::set_record_moods,
             commands::lookup_barcode,
+            commands::search_releases,
             commands::is_mobile,
             commands::pending_covers,
             commands::download_cover,

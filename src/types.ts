@@ -70,6 +70,11 @@ export interface Candidate {
   year: number | null;
   /** MusicBrainz solo distingue los formatos de fábrica. */
   format: Exclude<Shape, "other"> | null;
+  /** Tal como lo escribe MusicBrainz: "Cassette", "2×CD", "12\" Vinyl". */
+  formatLabel: string | null;
+  country: string | null;
+  label: string | null;
+  barcode: string | null;
   coverUrl: string;
 }
 

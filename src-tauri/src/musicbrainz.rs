@@ -11,7 +11,13 @@ pub struct Candidate {
     pub title: String,
     pub artist: String,
     pub year: Option<i64>,
+    /// Forma reconocida ("vinyl", "cd", "cassette") para elegir la sección.
     pub format: Option<String>,
+    /// Como lo escribe MusicBrainz, para mostrarlo: "Cassette", "2×CD", "12\" Vinyl".
+    pub format_label: Option<String>,
+    pub country: Option<String>,
+    pub label: Option<String>,
+    pub barcode: Option<String>,
     pub cover_url: String,
 }
 
@@ -28,6 +34,20 @@ struct Release {
     #[serde(rename = "artist-credit")]
     artist_credit: Option<Vec<Credit>>,
     media: Option<Vec<Media>>,
+    country: Option<String>,
+    barcode: Option<String>,
+    #[serde(rename = "label-info")]
+    label_info: Option<Vec<LabelInfo>>,
+}
+
+#[derive(Deserialize)]
+struct LabelInfo {
+    label: Option<Label>,
+}
+
+#[derive(Deserialize)]
+struct Label {
+    name: String,
 }
 
 #[derive(Deserialize)]
@@ -130,6 +150,103 @@ pub async fn lookup(barcode: &str) -> Result<Vec<Candidate>, String> {
     Ok(resp.releases.into_iter().map(to_candidate).collect())
 }
 
+/// Escapa un texto para ir entre comillas en una consulta de MusicBrainz (Lucene).
+fn quoted(text: &str) -> String {
+    let inner: String = text
+        .trim()
+        .chars()
+        .flat_map(|c| match c {
+            '"' | '\\' => vec!['\\', c],
+            _ => vec![c],
+        })
+        .collect();
+    format!("\"{inner}\"")
+}
+
+/// Término de formato para filtrar la búsqueda por la sección del disco.
+/// MusicBrainz busca el formato exacto: los vinilos suelen estar como
+/// `12" Vinyl` o `7" Vinyl`, no como `Vinyl`, así que se piden todas las variantes.
+fn format_term(shape: Option<&str>) -> Option<&'static str> {
+    match shape {
+        Some("cassette") => Some("format:Cassette"),
+        Some("cd") => Some(r#"(format:CD OR format:"Enhanced CD" OR format:HDCD OR format:"CD-R")"#),
+        Some("vinyl") => Some(
+            r#"(format:Vinyl OR format:"12\" Vinyl" OR format:"10\" Vinyl" OR format:"7\" Vinyl")"#,
+        ),
+        _ => None,
+    }
+}
+
+/// Búsqueda por título y artista, para lo que no tiene código de barras en
+/// MusicBrainz (muchos cassettes y ediciones antiguas o regionales). Si se
+/// indica el formato, primero busca solo ese; si no hay nada, busca sin filtro.
+/// Los del formato pedido van primero.
+pub async fn search(title: &str, artist: &str, shape: Option<&str>) -> Result<Vec<Candidate>, String> {
+    if title.trim().is_empty() && artist.trim().is_empty() {
+        return Err("Escribe al menos el título o el artista para buscar".into());
+    }
+    let mut terms = Vec::new();
+    if !title.trim().is_empty() {
+        terms.push(format!("release:{}", quoted(title)));
+    }
+    if !artist.trim().is_empty() {
+        terms.push(format!("artist:{}", quoted(artist)));
+    }
+    let base = terms.join(" AND ");
+
+    let run = |query: String| async move {
+        get_json::<Response>(
+            "https://musicbrainz.org/ws/2/release/",
+            &[("query", query.as_str()), ("fmt", "json"), ("limit", "12")],
+        )
+        .await
+    };
+
+    let mut releases = Vec::new();
+    if let Some(term) = format_term(shape) {
+        releases = run(format!("{base} AND {term}")).await?.releases;
+    }
+    if releases.is_empty() {
+        releases = run(base).await?.releases;
+    }
+    let mut found: Vec<Candidate> = releases.into_iter().map(to_candidate).collect();
+    if let Some(shape) = shape {
+        // Orden estable: conserva la relevancia de MusicBrainz dentro de cada grupo.
+        found.sort_by_key(|c| c.format.as_deref() != Some(shape));
+    }
+    Ok(found)
+}
+
+/// Forma de un formato de MusicBrainz ("12\" Vinyl" → vinyl, "Cassette" → cassette).
+fn shape_of(format: &str) -> Option<&'static str> {
+    let f = format.to_lowercase();
+    if f.contains("vinyl") {
+        Some("vinyl")
+    } else if f.contains("cassette") {
+        Some("cassette")
+    } else if f.contains("cd") {
+        Some("cd")
+    } else {
+        None
+    }
+}
+
+/// "CD" + "CD" → "2×CD"; formatos distintos se unen con " + ".
+fn format_label(formats: &[String]) -> Option<String> {
+    let mut groups: Vec<(&str, usize)> = Vec::new();
+    for f in formats {
+        match groups.iter_mut().find(|(name, _)| *name == f) {
+            Some((_, n)) => *n += 1,
+            None => groups.push((f, 1)),
+        }
+    }
+    let parts: Vec<String> = groups
+        .into_iter()
+        .map(|(f, n)| if n > 1 { format!("{n}×{f}") } else { f.to_string() })
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(" + "))
+}
+
 fn to_candidate(r: Release) -> Candidate {
     let artist = r
         .artist_credit
@@ -144,22 +261,18 @@ fn to_candidate(r: Release) -> Candidate {
         .and_then(|d| d.get(..4))
         .and_then(|y| y.parse::<i64>().ok());
 
-    let format = r
+    let formats: Vec<String> = r
         .media
-        .and_then(|m| m.into_iter().next())
-        .and_then(|m| m.format)
-        .and_then(|f| {
-            let f = f.to_lowercase();
-            if f.contains("vinyl") {
-                Some("vinyl".to_string())
-            } else if f.contains("cassette") {
-                Some("cassette".to_string())
-            } else if f.contains("cd") {
-                Some("cd".to_string())
-            } else {
-                None
-            }
-        });
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|m| m.format)
+        .collect();
+    let format = formats.iter().find_map(|f| shape_of(f)).map(str::to_string);
+    let label = r
+        .label_info
+        .unwrap_or_default()
+        .into_iter()
+        .find_map(|l| l.label.map(|l| l.name));
 
     Candidate {
         cover_url: format!("https://coverartarchive.org/release/{}/front-500", r.id),
@@ -168,6 +281,10 @@ fn to_candidate(r: Release) -> Candidate {
         artist,
         year,
         format,
+        format_label: format_label(&formats),
+        country: r.country.filter(|c| !c.is_empty()),
+        label,
+        barcode: r.barcode.filter(|b| !b.is_empty()),
     }
 }
 
@@ -305,6 +422,43 @@ mod tests {
     }
 
     #[test]
+    fn reads_cassette_release() {
+        // Recorte real de la respuesta de MusicBrainz para un cassette.
+        let json = r#"{"releases":[{"id":"x","title":"Thriller","date":"1982",
+            "country":"XE","barcode":"5099708593049",
+            "artist-credit":[{"name":"Michael Jackson"}],
+            "label-info":[{"catalog-number":"EPC 40-85930","label":{"name":"Epic"}}],
+            "media":[{"format":"Cassette","track-count":9}]}]}"#;
+        let resp: Response = serde_json::from_str(json).unwrap();
+        let c = to_candidate(resp.releases.into_iter().next().unwrap());
+        assert_eq!(c.format.as_deref(), Some("cassette"));
+        assert_eq!(c.format_label.as_deref(), Some("Cassette"));
+        assert_eq!(c.label.as_deref(), Some("Epic"));
+        assert_eq!(c.country.as_deref(), Some("XE"));
+        assert_eq!(c.year, Some(1982));
+    }
+
+    #[test]
+    fn labels_and_shapes_formats() {
+        let f = |v: &[&str]| format_label(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(f(&["CD", "CD"]).as_deref(), Some("2×CD"));
+        assert_eq!(f(&["12\" Vinyl", "CD"]).as_deref(), Some("12\" Vinyl + CD"));
+        assert_eq!(f(&[]), None);
+        assert_eq!(shape_of("12\" Vinyl"), Some("vinyl"));
+        assert_eq!(shape_of("Cassette"), Some("cassette"));
+        assert_eq!(shape_of("Enhanced CD"), Some("cd"));
+        assert_eq!(shape_of("Digital Media"), None);
+    }
+
+    #[test]
+    fn escapes_search_text() {
+        assert_eq!(quoted(" Hello \"World\" "), r#""Hello \"World\"""#);
+        assert_eq!(format_term(Some("cassette")), Some("format:Cassette"));
+        assert_eq!(format_term(Some("other")), None);
+        assert!(format_term(Some("vinyl")).unwrap().contains(r#"format:"12\" Vinyl""#));
+    }
+
+    #[test]
     fn keeps_well_voted_genres() {
         // Votos reales de OK Computer en MusicBrainz.
         let got = top_genres(vec![
@@ -333,6 +487,14 @@ mod tests {
     }
 
     /// Usa la red: `cargo test -- --ignored` para correrlo.
+    #[test]
+    #[ignore] // usa la red: cargo test -- --ignored
+    fn real_search_finds_cassette() {
+        let found = tauri::async_runtime::block_on(search("Thriller", "Michael Jackson", Some("cassette"))).unwrap();
+        assert!(!found.is_empty());
+        assert_eq!(found[0].format.as_deref(), Some("cassette"), "los cassettes van primero");
+    }
+
     #[test]
     #[ignore]
     fn real_lookup_ok_computer() {

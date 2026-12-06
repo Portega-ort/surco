@@ -66,6 +66,9 @@ export const api = {
   listGenres: (formatId: number | null) => invoke<Genre[]>("list_genres", { formatId }),
 
   // Las únicas funciones que usan la red (MusicBrainz). Solo corren cuando tú las pides.
+  /** Por título y artista; `shape` filtra (y ordena) por formato. */
+  searchReleases: (title: string, artist: string, shape: Shape | null) =>
+    invoke<Candidate[]>("search_releases", { title, artist, shape }),
   lookupBarcode: (barcode: string) =>
     invoke<Candidate[]>("lookup_barcode", { barcode }),
 
