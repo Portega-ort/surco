@@ -3,7 +3,7 @@ import { sectionTitle, shapeAccent } from "../formats";
 import type { Format } from "../types";
 import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
 import { Avatar } from "./Profile";
-import { ThemePicker, ThemeToggle } from "./ThemeToggle";
+import { ThemeToggle } from "./ThemeToggle";
 import type { Profile } from "../types";
 
 export type View = "home" | "settings" | number;
@@ -70,7 +70,6 @@ export function Sidebar({ formats, view, onNavigate, onAddFormat, profile }: Nav
         + Formato personalizado
       </button>
       <div className="mt-auto space-y-2 pt-4">
-        <ThemePicker />
         <ThemeToggle iconsOnly />
         <button
           onClick={() => onNavigate("settings")}
