@@ -2,6 +2,7 @@
 name = "surco"
 version = "0.1.0"
 description = "Catálogo local de vinilos y CDs con moods"
+license = "MIT"
 edition = "2021"
 
 [lib]

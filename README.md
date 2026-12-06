@@ -70,3 +70,7 @@ src-tauri/migrations/   esquema SQL (records, formats, moods, genres, tracks y t
 
 - Importar/exportar CSV.
 - Moods sugeridos a partir de los géneros.
+
+## Licencia
+
+MIT: úsala, modifícala y compártela libremente. Ver [LICENSE](LICENSE).
