@@ -1,0 +1,238 @@
+import { useState } from "react";
+import { api } from "../api";
+import { genreLabel } from "../formats";
+import type { Candidate, Format, NewRecord, RecordItem } from "../types";
+import { Sheet, ghostButton, inputClass, primaryButton } from "./Sheet";
+
+/** Agregar un disco nuevo o, si recibe `record`, editar uno existente. */
+export function RecordSheet({
+  record,
+  formats,
+  defaultFormatId,
+  onClose,
+  onSaved,
+}: {
+  record?: RecordItem;
+  formats: Format[];
+  defaultFormatId: number;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [form, setForm] = useState({
+    title: record?.title ?? "",
+    artist: record?.artist ?? "",
+    year: record?.year != null ? String(record.year) : "",
+    formatId: record?.formatId ?? defaultFormatId,
+    barcode: record?.barcode ?? "",
+    mbid: record?.mbid ?? "",
+    coverUrl: record?.coverUrl ?? "",
+    notes: record?.notes ?? "",
+  });
+  const [genres, setGenres] = useState<string[]>(record?.genres ?? []);
+  const [genreInput, setGenreInput] = useState("");
+  const [genreStatus, setGenreStatus] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const search = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const found = await api.lookupBarcode(form.barcode);
+      setCandidates(found);
+      if (found.length === 0) setMsg("MusicBrainz no tiene ese código. Captura los datos a mano.");
+    } catch (e) {
+      setMsg(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const useCandidate = (c: Candidate) => {
+    // MusicBrainz solo conoce los formatos de fábrica; si no coincide, se respeta el elegido.
+    const match = formats.find((f) => f.builtin && f.shape === c.format);
+    setForm((f) => ({
+      ...f,
+      title: c.title,
+      artist: c.artist,
+      year: c.year ? String(c.year) : f.year,
+      formatId: match?.id ?? f.formatId,
+      mbid: c.mbid,
+      coverUrl: c.coverUrl,
+    }));
+    setCandidates([]);
+    void loadGenres(c.mbid);
+  };
+
+  const loadGenres = async (mbid: string) => {
+    setGenreStatus("Buscando géneros en MusicBrainz…");
+    try {
+      const found = await api.fetchGenres(mbid);
+      // Se suman a los que hayas escrito a mano, sin repetir.
+      setGenres((gs) => [...new Set([...gs, ...found])]);
+      setGenreStatus(found.length ? null : "MusicBrainz no tiene géneros para este disco. Puedes escribirlos.");
+    } catch (e) {
+      setGenreStatus(String(e));
+    }
+  };
+
+  const addGenre = () => {
+    const g = genreInput.trim().replace(/\s+/g, " ").toLowerCase();
+    if (g && !genres.includes(g)) setGenres((gs) => [...gs, g]);
+    setGenreInput("");
+  };
+
+  const save = async () => {
+    const year = form.year.trim() ? Number(form.year) : null;
+    if (year !== null && !Number.isInteger(year)) {
+      setMsg("El año debe ser un número");
+      return;
+    }
+    const rec: NewRecord = {
+      title: form.title,
+      artist: form.artist,
+      year,
+      formatId: form.formatId,
+      barcode: form.barcode || null,
+      mbid: form.mbid || null,
+      coverUrl: form.coverUrl || null,
+      notes: form.notes || null,
+      // Lo que quede escrito sin pulsar Enter también cuenta.
+      genres: genreInput.trim() ? [...genres, genreInput] : genres,
+    };
+    try {
+      if (record) await api.updateRecord(record.id, rec);
+      else await api.addRecord(rec);
+      await onSaved();
+    } catch (e) {
+      setMsg(String(e));
+    }
+  };
+
+  return (
+    <Sheet title={record ? "Editar disco" : "Agregar disco"} onClose={onClose}>
+      <div className="flex gap-2">
+        <input
+          className={inputClass}
+          placeholder="Código de barras (opcional)"
+          inputMode="numeric"
+          value={form.barcode}
+          onChange={(e) => set("barcode", e.target.value)}
+        />
+        <button
+          onClick={search}
+          disabled={busy || !form.barcode.trim()}
+          className="shrink-0 rounded-lg border border-neutral-700 px-3 text-sm hover:border-(--accent) disabled:opacity-40"
+        >
+          {busy ? "Buscando…" : "Buscar"}
+        </button>
+      </div>
+      <p className="text-xs text-neutral-500">
+        "Buscar" consulta MusicBrainz (datos abiertos) y, al elegir un resultado, sus géneros. Son las
+        únicas veces que la app usa internet.
+      </p>
+
+      {candidates.length > 0 && (
+        <ul className="space-y-1">
+          {candidates.map((c) => (
+            <li key={c.mbid}>
+              <button
+                onClick={() => useCandidate(c)}
+                className="w-full rounded-lg border border-neutral-800 p-2 text-left text-sm hover:border-(--accent)"
+              >
+                <span className="font-medium">{c.title}</span>
+                <span className="text-neutral-400">
+                  {" "}
+                  — {c.artist}
+                  {c.year ? ` (${c.year})` : ""}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <input className={inputClass} placeholder="Título" value={form.title} onChange={(e) => set("title", e.target.value)} />
+      <input className={inputClass} placeholder="Artista" value={form.artist} onChange={(e) => set("artist", e.target.value)} />
+      <div className="flex gap-2">
+        <input className={inputClass} placeholder="Año" inputMode="numeric" value={form.year} onChange={(e) => set("year", e.target.value)} />
+        <select
+          className={inputClass}
+          value={form.formatId}
+          onChange={(e) => setForm((f) => ({ ...f, formatId: Number(e.target.value) }))}
+        >
+          {formats.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-2">
+        {genres.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {genres.map((g) => (
+              <span
+                key={g}
+                className="inline-flex items-center gap-1 rounded-full border border-(--accent)/50 bg-(--accent)/10 py-1 pl-2.5 pr-1 text-xs text-(--accent)"
+              >
+                {genreLabel(g)}
+                <button
+                  onClick={() => setGenres((gs) => gs.filter((x) => x !== g))}
+                  aria-label={`Quitar género ${g}`}
+                  className="grid h-5 w-5 place-items-center rounded-full hover:bg-(--accent)/20"
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <input
+          className={inputClass}
+          placeholder="Añadir género (Enter)"
+          maxLength={40}
+          value={genreInput}
+          onChange={(e) => setGenreInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addGenre();
+            }
+          }}
+        />
+        {form.mbid && (
+          <button
+            onClick={() => loadGenres(form.mbid)}
+            className="text-xs text-(--accent) underline-offset-4 hover:underline"
+          >
+            Traer géneros de MusicBrainz
+          </button>
+        )}
+        {genreStatus && <p className="text-xs text-neutral-500">{genreStatus}</p>}
+      </div>
+
+      <textarea
+        className={inputClass}
+        rows={2}
+        placeholder="Notas (estado, edición, dónde lo compraste…)"
+        value={form.notes}
+        onChange={(e) => set("notes", e.target.value)}
+      />
+
+      {msg && <p className="text-sm text-amber-300">{msg}</p>}
+
+      <div className="flex justify-end gap-2 pt-2">
+        <button onClick={onClose} className={ghostButton}>
+          Cancelar
+        </button>
+        <button onClick={save} className={primaryButton}>
+          Guardar
+        </button>
+      </div>
+    </Sheet>
+  );
+}

@@ -1,0 +1,213 @@
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { ACCENT, accentVar, genreLabel } from "../formats";
+import type { Format, Mood, RecordItem, Track } from "../types";
+import { FormatGlyph } from "./FormatGlyph";
+import { Cover } from "./RecordCard";
+import { Sheet, ghostButton, primaryButton } from "./Sheet";
+
+const duration = (ms: number) => {
+  const s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+
+/** Ficha de un disco: datos, moods, géneros, notas y tracklist. */
+export function RecordDetail({
+  record,
+  format,
+  moods,
+  onToggleMood,
+  onEdit,
+  onDelete,
+  onClose,
+}: {
+  record: RecordItem;
+  format: Format | undefined;
+  moods: Mood[];
+  onToggleMood: (moodId: number) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const shape = format?.shape ?? "other";
+  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const [fetching, setFetching] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  // Primero lo guardado en local; la red solo si pulsas el botón.
+  useEffect(() => {
+    let alive = true;
+    setTracks(null);
+    api
+      .getTracks(record.id)
+      .then((t) => alive && setTracks(t))
+      .catch((e) => alive && setMsg(String(e)));
+    return () => {
+      alive = false;
+    };
+  }, [record.id, record.mbid]);
+
+  const fetchTracks = async () => {
+    setFetching(true);
+    setMsg(null);
+    try {
+      const t = await api.fetchTracks(record.id);
+      setTracks(t);
+      if (t.length === 0) setMsg("MusicBrainz no tiene el tracklist de esta edición.");
+    } catch (e) {
+      setMsg(String(e));
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  const discs = [...new Set((tracks ?? []).map((t) => t.disc))];
+  const total = (tracks ?? []).reduce((n, t) => n + (t.lengthMs ?? 0), 0);
+
+  return (
+    <Sheet title={record.title} hideTitle onClose={onClose}>
+      <div style={accentVar(ACCENT[shape])} className="space-y-5">
+        <header className="flex gap-4">
+          <Cover url={record.coverUrl} shape={shape} size={128} />
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="text-xl font-semibold leading-tight">{record.title}</h2>
+            <p className="text-neutral-300">{record.artist}</p>
+            <p className="flex items-center gap-1.5 text-sm text-neutral-500">
+              <FormatGlyph shape={shape} size={16} playing={fetching} />
+              {format?.name ?? "Sin formato"}
+              {record.year ? ` · ${record.year}` : ""}
+            </p>
+            {record.genres.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-1">
+                {record.genres.map((g) => (
+                  <span key={g} className="rounded-full bg-(--accent)/10 px-2 py-0.5 text-xs text-(--accent)">
+                    {genreLabel(g)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </header>
+
+        <section>
+          <h3 className="mb-2 text-xs uppercase tracking-widest text-neutral-500">Moods</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {moods.map((m) => {
+              const on = record.moodIds.includes(m.id);
+              return (
+                <motion.button
+                  key={m.id}
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => onToggleMood(m.id)}
+                  aria-pressed={on}
+                  className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                    on
+                      ? "border-(--accent) bg-(--accent)/15 text-(--accent)"
+                      : "border-neutral-800 text-neutral-500 hover:border-neutral-600"
+                  }`}
+                >
+                  {m.name}
+                </motion.button>
+              );
+            })}
+          </div>
+        </section>
+
+        {record.notes && (
+          <section>
+            <h3 className="mb-1 text-xs uppercase tracking-widest text-neutral-500">Notas</h3>
+            <p className="whitespace-pre-wrap text-sm text-neutral-300">{record.notes}</p>
+          </section>
+        )}
+
+        <section>
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <h3 className="text-xs uppercase tracking-widest text-neutral-500">
+              Tracklist
+              {tracks && tracks.length > 0 && (
+                <span className="normal-case tracking-normal">
+                  {" "}
+                  · {tracks.length} canciones{total > 0 ? ` · ${duration(total)}` : ""}
+                </span>
+              )}
+            </h3>
+            {tracks && tracks.length > 0 && record.mbid && (
+              <button
+                onClick={fetchTracks}
+                disabled={fetching}
+                className="text-xs text-neutral-500 hover:text-(--accent) disabled:opacity-40"
+              >
+                {fetching ? "Actualizando…" : "Actualizar"}
+              </button>
+            )}
+          </div>
+
+          {tracks === null ? (
+            <p className="text-sm text-neutral-600">…</p>
+          ) : tracks.length === 0 ? (
+            record.mbid ? (
+              <button
+                onClick={fetchTracks}
+                disabled={fetching}
+                className="w-full rounded-lg border border-dashed border-neutral-700 p-3 text-sm text-neutral-400 hover:border-(--accent) hover:text-(--accent) disabled:opacity-60"
+              >
+                {fetching ? "Buscando en MusicBrainz…" : "Traer tracklist de MusicBrainz"}
+              </button>
+            ) : (
+              <p className="text-sm text-neutral-500">
+                Este disco no está enlazado a MusicBrainz. Edítalo y búscalo por código de barras para
+                poder traer su tracklist.
+              </p>
+            )
+          ) : (
+            <AnimatePresence>
+              {discs.map((disc) => (
+                <div key={disc} className="mb-3">
+                  {discs.length > 1 && <p className="mb-1 text-xs text-neutral-500">Disco {disc}</p>}
+                  <ol>
+                    {tracks
+                      .filter((t) => t.disc === disc)
+                      .map((t, i) => (
+                        <motion.li
+                          key={`${t.disc}-${t.position}`}
+                          initial={{ opacity: 0, x: -6 }}
+                          animate={{ opacity: 1, x: 0, transition: { delay: Math.min(i * 0.02, 0.4) } }}
+                          className="flex gap-3 border-b border-neutral-900 py-1.5 text-sm"
+                        >
+                          <span className="w-7 shrink-0 text-right tabular-nums text-neutral-500">{t.number}</span>
+                          <span className="min-w-0 flex-1">{t.title}</span>
+                          {t.lengthMs != null && (
+                            <span className="shrink-0 tabular-nums text-neutral-500">{duration(t.lengthMs)}</span>
+                          )}
+                        </motion.li>
+                      ))}
+                  </ol>
+                </div>
+              ))}
+            </AnimatePresence>
+          )}
+          {msg && <p className="mt-2 text-sm text-amber-300">{msg}</p>}
+        </section>
+
+        {record.barcode && <p className="text-xs text-neutral-600">Código de barras: {record.barcode}</p>}
+
+        <div className="flex items-center gap-2 pt-1">
+          <button onClick={onDelete} className="rounded-lg px-3 py-2.5 text-sm text-red-400/80 hover:text-red-400">
+            Quitar
+          </button>
+          <div className="flex-1" />
+          <button onClick={onClose} className={ghostButton}>
+            Cerrar
+          </button>
+          <button onClick={onEdit} className={primaryButton}>
+            Editar
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

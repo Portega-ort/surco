@@ -28,8 +28,13 @@ Para respaldar, copia ese archivo.
 
 ## Privacidad
 
-- La única llamada de red es `lookup_barcode`, cuando pulsas "Buscar". Consulta
-  MusicBrainz (datos abiertos, sin llave ni cuenta) y solo envía el código de barras.
+- La app solo usa la red en dos momentos, ambos a petición tuya y contra MusicBrainz
+  (datos abiertos, sin llave ni cuenta):
+  - `lookup_barcode`, al pulsar "Buscar": envía solo el código de barras.
+  - `fetch_genres`, al elegir un resultado: envía solo el identificador de MusicBrainz
+    de ese disco y recibe sus géneros (los más votados por la comunidad).
+  - `fetch_tracks`, al pulsar "Traer tracklist" en la ficha de un disco: envía el mismo
+    identificador. El tracklist se guarda en la base y después se ve sin conexión.
 - Las portadas se cargan desde Cover Art Archive al mostrarse (guardamos solo la URL).
   Si prefieres cero red al navegar, el siguiente paso es descargarlas una vez a una
   carpeta local; la CSP en `tauri.conf.json` ya restringe qué dominios se permiten.
@@ -45,7 +50,7 @@ src-tauri/src/
   db.rs                 conexión + migraciones
   commands.rs           comandos que llama el frontend
   musicbrainz.rs        búsqueda por código de barras
-src-tauri/migrations/   esquema SQL (records, moods, record_moods)
+src-tauri/migrations/   esquema SQL (records, formats, moods, genres, tracks y tablas de unión)
 ```
 
 ## Ideas para después
@@ -54,4 +59,4 @@ src-tauri/migrations/   esquema SQL (records, moods, record_moods)
   en iOS/Android requiere el soporte móvil de Tauri).
 - Descargar portadas a disco local.
 - Importar/exportar CSV.
-- Moods sugeridos a partir de los géneros que reporta MusicBrainz.
+- Moods sugeridos a partir de los géneros.

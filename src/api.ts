@@ -1,16 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Candidate, Format, Mood, NewRecord, RecordItem } from "./types";
+import type { Candidate, Format, Genre, Mood, NewRecord, RecordItem, Shape, Track } from "./types";
+
+export interface Filter {
+  moodId: number | null;
+  formatId: number | null;
+  genreId: number | null;
+}
 
 // Los nombres de los argumentos van en camelCase; Tauri los convierte
 // a snake_case al llamar a los comandos de Rust.
 export const api = {
-  listRecords: (moodId: number | null, format: Format | null) =>
-    invoke<RecordItem[]>("list_records", { moodId, format }),
+  listRecords: (f: Filter) => invoke<RecordItem[]>("list_records", { ...f }),
 
-  pickRandom: (moodId: number | null, format: Format | null) =>
-    invoke<RecordItem | null>("pick_random", { moodId, format }),
+  pickRandom: (f: Filter) => invoke<RecordItem | null>("pick_random", { ...f }),
 
   addRecord: (rec: NewRecord) => invoke<number>("add_record", { rec }),
+
+  updateRecord: (id: number, rec: NewRecord) => invoke<void>("update_record", { id, rec }),
+
+  /** Tracklist guardado en local (sin red). */
+  getTracks: (recordId: number) => invoke<Track[]>("get_tracks", { recordId }),
 
   deleteRecord: (id: number) => invoke<void>("delete_record", { id }),
 
@@ -21,7 +30,20 @@ export const api = {
   setRecordMoods: (recordId: number, moodIds: number[]) =>
     invoke<void>("set_record_moods", { recordId, moodIds }),
 
-  // Única función que usa la red (MusicBrainz). Solo corre cuando tú la pides.
+  listFormats: () => invoke<Format[]>("list_formats"),
+
+  addFormat: (name: string, shape: Shape) => invoke<Format>("add_format", { name, shape }),
+
+  deleteFormat: (id: number) => invoke<void>("delete_format", { id }),
+
+  listGenres: (formatId: number | null) => invoke<Genre[]>("list_genres", { formatId }),
+
+  // Las únicas funciones que usan la red (MusicBrainz). Solo corren cuando tú las pides.
   lookupBarcode: (barcode: string) =>
     invoke<Candidate[]>("lookup_barcode", { barcode }),
+
+  fetchGenres: (mbid: string) => invoke<string[]>("fetch_genres", { mbid }),
+
+  /** Trae el tracklist de MusicBrainz y lo guarda para verlo sin conexión. */
+  fetchTracks: (recordId: number) => invoke<Track[]>("fetch_tracks", { recordId }),
 };

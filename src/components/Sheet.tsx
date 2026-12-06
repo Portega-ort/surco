@@ -1,0 +1,139 @@
+import { motion } from "motion/react";
+import { useEffect, useState, type ReactNode } from "react";
+
+export const inputClass =
+  "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base outline-none focus:border-(--accent) sm:text-sm";
+
+export const primaryButton =
+  "rounded-lg bg-(--accent) px-4 py-2.5 text-sm font-medium text-neutral-950 hover:brightness-110 disabled:opacity-40";
+
+export const ghostButton = "rounded-lg px-4 py-2.5 text-sm text-neutral-400 hover:text-white";
+
+/**
+ * Ventana modal. En móvil sube desde abajo como hoja; en escritorio aparece centrada.
+ * Envuélvela en <AnimatePresence> para que también se anime al cerrarse.
+ */
+export function Sheet({
+  title,
+  hideTitle = false,
+  onClose,
+  children,
+}: {
+  title: string;
+  /** Para vistas con cabecera propia: el título queda solo para lectores de pantalla. */
+  hideTitle?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+    >
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="max-h-[90dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-neutral-800 bg-neutral-950 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-6"
+        initial={{ y: 48, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 48, opacity: 0 }}
+        transition={{ type: "spring", damping: 30, stiffness: 340 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {!hideTitle && <h2 className="text-lg font-semibold">{title}</h2>}
+        {children}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+export function ConfirmSheet({
+  title,
+  message,
+  confirmLabel,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  onConfirm: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <p className="text-sm text-neutral-300">{message}</p>
+      <div className="flex justify-end gap-2 pt-2">
+        <button onClick={onClose} className={ghostButton}>
+          Cancelar
+        </button>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onConfirm();
+            setBusy(false);
+          }}
+          className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-40"
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+export function PromptSheet({
+  title,
+  placeholder,
+  maxLength,
+  onSubmit,
+  onClose,
+}: {
+  title: string;
+  placeholder: string;
+  maxLength: number;
+  /** Devuelve un mensaje de error para mostrarlo, o null si salió bien. */
+  onSubmit: (value: string) => Promise<string | null>;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const submit = async () => {
+    if (!value.trim()) return;
+    setMsg(await onSubmit(value));
+  };
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <input
+        autoFocus
+        className={inputClass}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && void submit()}
+      />
+      {msg && <p className="text-sm text-amber-300">{msg}</p>}
+      <div className="flex justify-end gap-2 pt-2">
+        <button onClick={onClose} className={ghostButton}>
+          Cancelar
+        </button>
+        <button onClick={submit} disabled={!value.trim()} className={primaryButton}>
+          Crear
+        </button>
+      </div>
+    </Sheet>
+  );
+}

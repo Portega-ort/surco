@@ -1,4 +1,14 @@
-export type Format = "vinyl" | "cd" | "cassette";
+/** A qué se parece físicamente un formato: decide su icono, color y animación. */
+export type Shape = "vinyl" | "cd" | "cassette" | "other";
+
+export interface Format {
+  id: number;
+  name: string;
+  shape: Shape;
+  /** Vinilo, CD y Cassette vienen de fábrica y no se pueden borrar. */
+  builtin: boolean;
+  recordCount: number;
+}
 
 export interface Mood {
   id: number;
@@ -10,23 +20,42 @@ export interface RecordItem {
   title: string;
   artist: string;
   year: number | null;
-  format: Format;
+  formatId: number;
   barcode: string | null;
   mbid: string | null;
   coverUrl: string | null;
   notes: string | null;
   moodIds: number[];
+  /** En minúsculas, como los da MusicBrainz. */
+  genres: string[];
 }
 
 export interface NewRecord {
   title: string;
   artist: string;
   year: number | null;
-  format: Format;
+  formatId: number;
   barcode: string | null;
   mbid: string | null;
   coverUrl: string | null;
   notes: string | null;
+  genres: string[];
+}
+
+export interface Track {
+  disc: number;
+  position: number;
+  /** Como viene impreso: "3", "A1", "B2"… */
+  number: string;
+  title: string;
+  lengthMs: number | null;
+}
+
+export interface Genre {
+  id: number;
+  name: string;
+  /** Discos con este género dentro de la sección consultada. */
+  recordCount: number;
 }
 
 export interface Candidate {
@@ -34,6 +63,7 @@ export interface Candidate {
   title: string;
   artist: string;
   year: number | null;
-  format: Format | null;
+  /** MusicBrainz solo distingue los formatos de fábrica. */
+  format: Exclude<Shape, "other"> | null;
   coverUrl: string;
 }

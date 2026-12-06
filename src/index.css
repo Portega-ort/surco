@@ -4,8 +4,20 @@
   color-scheme: dark;
 }
 
+html,
 body {
   background: #0d0d0d;
   color: #e8e8e8;
   font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* En móvil: sin rebote de la página ni resaltado gris al tocar. */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Barra de pestañas con scroll horizontal sin barra visible. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

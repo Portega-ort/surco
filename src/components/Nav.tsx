@@ -1,0 +1,112 @@
+import { motion } from "motion/react";
+import { ACCENT, HOME_ACCENT, accentVar, sectionTitle } from "../formats";
+import type { Format } from "../types";
+import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
+
+export type View = "home" | number;
+
+interface NavProps {
+  formats: Format[];
+  view: View;
+  onNavigate: (v: View) => void;
+  onAddFormat: () => void;
+}
+
+const items = (formats: Format[]) => [
+  {
+    view: "home" as View,
+    label: "Inicio",
+    count: formats.reduce((n, f) => n + f.recordCount, 0),
+    accent: HOME_ACCENT,
+    icon: (size: number) => <HomeGlyph size={size} />,
+  },
+  ...formats.map((f) => ({
+    view: f.id as View,
+    label: sectionTitle(f),
+    count: f.recordCount,
+    accent: ACCENT[f.shape],
+    icon: (size: number) => <FormatGlyph shape={f.shape} size={size} />,
+  })),
+];
+
+/** Escritorio y tablet: barra lateral. */
+export function Sidebar({ formats, view, onNavigate, onAddFormat }: NavProps) {
+  return (
+    <nav className="hidden w-56 shrink-0 flex-col gap-1 border-r border-neutral-900 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:flex">
+      <p className="px-3 pb-3 pt-1 text-lg font-semibold tracking-tight">Surco</p>
+      {items(formats).map((it) => {
+        const active = it.view === view;
+        return (
+          <button
+            key={String(it.view)}
+            onClick={() => onNavigate(it.view)}
+            style={accentVar(it.accent)}
+            className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+              active ? "text-white" : "text-neutral-400 hover:text-neutral-200"
+            }`}
+          >
+            {active && (
+              <motion.span
+                layoutId="sidebar-active"
+                className="absolute inset-0 rounded-lg border border-(--accent)/40 bg-(--accent)/10"
+                transition={{ type: "spring", damping: 30, stiffness: 380 }}
+              />
+            )}
+            <span className="relative">{it.icon(22)}</span>
+            <span className="relative flex-1 truncate">{it.label}</span>
+            <span className="relative text-xs tabular-nums text-neutral-500">{it.count}</span>
+          </button>
+        );
+      })}
+      <button
+        onClick={onAddFormat}
+        className="mt-2 rounded-lg border border-dashed border-neutral-800 px-3 py-2 text-left text-sm text-neutral-500 hover:border-neutral-600 hover:text-neutral-300"
+      >
+        + Formato personalizado
+      </button>
+    </nav>
+  );
+}
+
+/** Móvil: pestañas abajo, con scroll horizontal si hay muchos formatos. */
+export function BottomBar({ formats, view, onNavigate, onAddFormat }: NavProps) {
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-900 bg-neutral-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <div className="no-scrollbar flex overflow-x-auto px-1">
+        {items(formats).map((it) => {
+          const active = it.view === view;
+          return (
+            <button
+              key={String(it.view)}
+              onClick={() => onNavigate(it.view)}
+              style={accentVar(it.accent)}
+              className={`relative flex min-w-[4.5rem] flex-1 flex-col items-center gap-1 px-2 py-2 text-[11px] ${
+                active ? "text-white" : "text-neutral-500"
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="bottombar-active"
+                  className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-(--accent)"
+                  transition={{ type: "spring", damping: 30, stiffness: 380 }}
+                />
+              )}
+              <motion.span animate={{ scale: active ? 1.12 : 1, y: active ? -1 : 0 }}>{it.icon(26)}</motion.span>
+              <span className="max-w-full truncate">{it.label}</span>
+            </button>
+          );
+        })}
+        <button
+          onClick={onAddFormat}
+          aria-label="Formato personalizado"
+          className="flex min-w-[4.5rem] flex-col items-center gap-1 px-2 py-2 text-[11px] text-neutral-500"
+        >
+          <span className="grid h-[26px] w-[26px] place-items-center rounded-full border border-dashed border-neutral-700 text-base">
+            +
+          </span>
+          Formato
+        </button>
+      </div>
+    </nav>
+  );
+}
