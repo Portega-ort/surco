@@ -1,5 +1,13 @@
-import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  AnimatePresence,
+  animate,
+  motion,
+  useMotionValue,
+  useTransform,
+  useVelocity,
+  type MotionValue,
+} from "motion/react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { api } from "../api";
 import { ACCENT, accentVar, genreLabel, sectionTitle } from "../formats";
 import type { Format, Genre, Mood, RecordItem, Shape } from "../types";
@@ -8,22 +16,25 @@ import { Cover } from "./RecordCard";
 
 const SLOTS = 3;
 const LETTERS = ["A", "B", "C"];
-/** Portadas que pasan por el rodillo antes de detenerse. */
-const STRIP_LENGTH = 18;
+/** Portadas que pasan por el canal antes de detenerse. */
+const RUN_LENGTH = 22;
+/** Portadas de relleno a cada lado, para que el canal nunca se vea vacío. */
+const PAD = 4;
 
 interface Slot {
   record: RecordItem | null;
-  /** Lo que se ve pasar al girar: empieza en el disco anterior y acaba en el nuevo. */
+  /**
+   * La tira del canal: relleno, el disco anterior (centrado al empezar), las
+   * portadas que pasan, el disco nuevo (centrado al acabar) y más relleno.
+   */
   strip: RecordItem[];
-  /** Cambia en cada giro para reiniciar la animación del rodillo. */
+  /** Cambia en cada giro para reiniciar la animación del canal. */
   spin: number;
-  /** Orden dentro de un giro conjunto: los rodillos frenan escalonados. */
+  /** Orden dentro de un giro conjunto: los canales frenan escalonados. */
   delay: number;
   landed: boolean;
   /** Fijado: "Girar" no lo cambia. */
   locked: boolean;
-  /** Mostrando los datos del disco (reverso de la portada). */
-  flipped: boolean;
 }
 
 const emptySlot = (): Slot => ({
@@ -33,7 +44,6 @@ const emptySlot = (): Slot => ({
   delay: 0,
   landed: true,
   locked: false,
-  flipped: false,
 });
 
 const shuffle = <T,>(list: T[]): T[] => {
@@ -47,22 +57,28 @@ const shuffle = <T,>(list: T[]): T[] => {
 
 const randomFrom = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
-/** Portadas al azar del mismo formato, sin repetir dos seguidas, terminando en `to`. */
-function buildStrip(pool: RecordItem[], from: RecordItem | null, to: RecordItem): RecordItem[] {
-  const strip: RecordItem[] = [from ?? randomFrom(pool)];
-  while (strip.length < STRIP_LENGTH - 1) {
+/** Portadas al azar del mismo formato, sin repetir dos seguidas. */
+function randomRun(pool: RecordItem[], length: number, after: RecordItem | null): RecordItem[] {
+  const run: RecordItem[] = [];
+  while (run.length < length) {
     const next = randomFrom(pool);
-    if (pool.length > 1 && next.id === strip[strip.length - 1].id) continue;
-    strip.push(next);
+    const prev = run[run.length - 1] ?? after;
+    if (pool.length > 1 && next.id === prev?.id) continue;
+    run.push(next);
   }
-  strip.push(to);
-  return strip;
+  return run;
+}
+
+function buildStrip(pool: RecordItem[], from: RecordItem | null, to: RecordItem): RecordItem[] {
+  const start = from ?? randomFrom(pool);
+  const middle = randomRun(pool, RUN_LENGTH, start);
+  return [...randomRun(pool, PAD, null), start, ...middle, to, ...randomRun(pool, PAD, to)];
 }
 
 const spinTo = (s: Slot, pool: RecordItem[], to: RecordItem | null, delay: number): Slot =>
   to
-    ? { ...s, record: to, strip: buildStrip(pool, s.record, to), spin: s.spin + 1, delay, landed: false, flipped: false }
-    : { ...s, record: null, strip: [], spin: s.spin + 1, delay: 0, landed: true, flipped: false };
+    ? { ...s, record: to, strip: buildStrip(pool, s.record, to), spin: s.spin + 1, delay, landed: false }
+    : { ...s, record: null, strip: [], spin: s.spin + 1, delay: 0, landed: true };
 
 const typingTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(t.tagName));
@@ -265,36 +281,31 @@ export function Jukebox({
           <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-(--accent)/60 to-transparent" />
 
           <div className="flex items-stretch gap-4 sm:gap-6">
-            <div className="grid flex-1 grid-cols-3 gap-3 sm:gap-5">
+            <div className="min-w-0 flex-1 space-y-5">
               {slots.map((slot, i) => (
-                <div key={i} className="min-w-0 space-y-3">
-                  <div className="flex items-center justify-between text-[11px] font-medium tracking-[0.25em] text-neutral-500">
-                    <span>{LETTERS[i]}</span>
+                <div key={i} className="space-y-2">
+                  <Channel
+                    slot={slot}
+                    shape={shape}
+                    onSpin={() => spinOne(i)}
+                    onLanded={() => update(i, { landed: true })}
+                    onOpen={() => slot.record && onOpen(slot.record)}
+                  />
+                  <div className="flex items-center gap-3">
+                    <span className="w-4 text-[11px] font-semibold tracking-widest text-(--accent)">{LETTERS[i]}</span>
+                    <SlotInfo slot={slot} />
                     <AnimatePresence>
                       {slot.locked && (
                         <motion.span
                           initial={{ opacity: 0, x: 4 }}
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0 }}
-                          className="text-(--accent)"
+                          className="hidden text-[10px] font-medium tracking-[0.25em] text-(--accent) sm:inline"
                         >
                           FIJADO
                         </motion.span>
                       )}
                     </AnimatePresence>
-                  </div>
-                  <Reel
-                    slot={slot}
-                    shape={shape}
-                    moods={moods}
-                    format={format}
-                    onSpin={() => spinOne(i)}
-                    onLanded={() => update(i, { landed: true })}
-                    onFlip={() => update(i, { flipped: !slot.flipped })}
-                    onOpen={() => slot.record && onOpen(slot.record)}
-                  />
-                  <SlotInfo slot={slot} />
-                  <div className="flex items-center justify-center gap-2">
                     <IconButton
                       label={slot.locked ? `Soltar ${LETTERS[i]}` : `Fijar ${LETTERS[i]}`}
                       active={slot.locked}
@@ -343,11 +354,11 @@ export function Jukebox({
               {free === SLOTS ? "Girar" : free === 0 ? "Todo fijado" : `Girar ${free}`}
             </motion.button>
             <p className="hidden text-center text-[11px] text-neutral-600 sm:block">
-              Espacio para girar · 1–3 gira un rodillo · arrastra un rodillo hacia abajo · toca un disco para ver
-              sus datos
+              Espacio para girar · 1–3 gira un canal · arrastra un canal hacia un lado · toca el disco del centro
+              para abrir su ficha
             </p>
             <p className="text-center text-[11px] text-neutral-600 sm:hidden">
-              Desliza un rodillo hacia abajo para girarlo · toca un disco para ver sus datos
+              Desliza un canal hacia un lado para girarlo · toca el disco del centro para abrir su ficha
             </p>
           </div>
         </section>
@@ -374,158 +385,206 @@ export function Jukebox({
   );
 }
 
+/** Ancho del elemento, actualizado al cambiar el tamaño de la ventana. */
+function useWidth(ref: RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    ro.observe(el);
+    setWidth(el.getBoundingClientRect().width);
+    return () => ro.disconnect();
+  }, [ref]);
+  return width;
+}
+
 /**
- * Rodillo: las portadas pasan y frena con un pequeño rebote. Se puede arrastrar
- * hacia abajo para girarlo, y al tocarlo se voltea para mostrar los datos.
+ * Canal horizontal rotativo: la tira de portadas pasa de derecha a izquierda
+ * y frena con el disco elegido en el centro. Los vecinos se ven a los lados,
+ * curvados como sobre un cilindro. Se gira arrastrándolo hacia un lado.
  */
-function Reel({
+function Channel({
   slot,
   shape,
-  moods,
-  format,
   onSpin,
   onLanded,
-  onFlip,
   onOpen,
 }: {
   slot: Slot;
   shape: Shape;
-  moods: Mood[];
-  format: Format | null;
   onSpin: () => void;
   onLanded: () => void;
-  onFlip: () => void;
   onOpen: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const width = useWidth(ref);
+  // Tamaño de portada según el ancho: ~5 visibles, entre 76 y 132 px.
+  const size = Math.round(Math.min(132, Math.max(76, width / 5.2)));
+  const gap = Math.round(size * 0.12);
+  const stride = size + gap;
   const n = slot.strip.length;
-  const final = n > 0 ? ((n - 1) / n) * 100 : 0;
-  // Se pasa un poco del disco y vuelve: el "clac" del rodillo al frenar.
-  const overshoot = n > 0 ? final + 14 / n : 0;
-  const duration = 1.3 + slot.delay * 0.4;
-  const canDrag = !slot.locked && !slot.flipped && n > 0;
-  const r = slot.record;
-  const moodNames = r ? moods.filter((m) => r.moodIds.includes(m.id)).map((m) => m.name) : [];
+  const startIndex = PAD;
+  const endIndex = n - 1 - PAD;
+  const centerAt = (k: number) => width / 2 - (k * stride + size / 2);
+
+  const x = useMotionValue(0);
+  // Desenfoque según la velocidad: nítido parado, borroso a toda marcha.
+  const velocity = useVelocity(x);
+  const blur = useTransform(velocity, (v) => `blur(${Math.min(Math.abs(v) / 900, 3).toFixed(2)}px)`);
+
+  const landedRef = useRef(slot.landed);
+  landedRef.current = slot.landed;
+  const onLandedRef = useRef(onLanded);
+  onLandedRef.current = onLanded;
+  const panned = useRef(false);
+
+  useEffect(() => {
+    if (!width || n === 0) return;
+    const start = centerAt(startIndex);
+    const end = centerAt(endIndex);
+    if (landedRef.current) {
+      x.set(end); // ya parado (o cambió el tamaño de la ventana)
+      return;
+    }
+    x.set(start);
+    const duration = 1.5 + slot.delay * 0.45;
+    // Se pasa un poco del disco y vuelve: el "clac" del canal al frenar.
+    const controls = animate(x, [start, end - stride * 0.16, end], {
+      duration,
+      times: [0, 0.88, 1],
+      ease: ["circOut", "easeInOut"],
+      onComplete: () => onLandedRef.current(),
+    });
+    return () => controls.stop();
+  }, [slot.spin, width]);
 
   return (
-    <div className="relative aspect-square w-full [perspective:900px]">
-      <motion.div
-        className="relative h-full w-full [transform-style:preserve-3d]"
-        animate={{ rotateY: slot.flipped ? 180 : 0 }}
-        transition={{ type: "spring", damping: 22, stiffness: 170 }}
-      >
-        {/* Frente: el rodillo */}
-        <motion.div
-          drag={canDrag ? "y" : false}
-          dragConstraints={{ top: 0, bottom: 0 }}
-          dragElastic={0.3}
-          onDragEnd={(_, info) => {
-            if (info.offset.y > 40 || info.velocity.y > 350) onSpin();
-          }}
-          onTap={() => slot.landed && r && onFlip()}
-          whileHover={slot.landed && r ? { scale: 1.015 } : undefined}
-          // La cara oculta no debe recibir toques aunque no se vea.
-          className={`absolute inset-0 overflow-hidden rounded-xl bg-neutral-900 ring-1 transition-shadow duration-500 [backface-visibility:hidden] ${
-            slot.flipped ? "pointer-events-none" : ""
-          } ${
-            canDrag ? "cursor-grab active:cursor-grabbing" : ""
-          } ${
-            slot.landed && r
-              ? slot.locked
-                ? "shadow-[0_0_0_2px_var(--accent),0_10px_40px_-12px_var(--accent)] ring-transparent"
-                : "shadow-[0_10px_40px_-14px_var(--accent)] ring-white/15"
-              : "ring-white/10"
-          }`}
-        >
-          {n === 0 ? (
-            <div className="grid h-full place-items-center">
-              <FormatGlyph shape={shape} size={40} />
-            </div>
-          ) : (
-            <motion.div
-              // Nueva `key` en cada giro: el rodillo vuelve arriba (al disco anterior) y gira.
-              key={slot.spin}
-              className="flex flex-col"
-              initial={{ y: "0%" }}
-              animate={{
-                // Cada portada ocupa 1/n de la tira: funciona a cualquier tamaño.
-                y: ["0%", `-${overshoot}%`, `-${final}%`],
-                filter: ["blur(0px)", "blur(1.5px)", "blur(1.5px)", "blur(0px)"],
-              }}
-              transition={{
-                y: { duration, times: [0, 0.88, 1], ease: ["circOut", "easeInOut"] },
-                filter: { duration, times: [0, 0.1, 0.6, 0.85] },
-              }}
-              onAnimationComplete={onLanded}
-            >
-              {slot.strip.map((rec, k) => (
-                <div key={k} className="aspect-square w-full">
-                  <Cover file={rec.coverFile} shape={shape} size="fill" />
-                </div>
-              ))}
-            </motion.div>
-          )}
-          {/* Cristal: sombra arriba y abajo, brillo diagonal */}
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,0.45),transparent_18%,transparent_82%,rgba(0,0,0,0.45))]" />
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),transparent_40%)]" />
-        </motion.div>
-
-        {/* Reverso: datos del disco */}
-        <div
-          onClick={onFlip}
-          className={`absolute inset-0 flex cursor-pointer flex-col overflow-hidden rounded-xl bg-neutral-900 p-3 text-left ring-1 ring-(--accent)/40 [backface-visibility:hidden] [transform:rotateY(180deg)] sm:p-4 ${
-            slot.flipped ? "" : "pointer-events-none"
-          }`}
-        >
-          {r && (
-            <>
-              <p className="line-clamp-2 text-sm font-semibold leading-tight">{r.title}</p>
-              <p className="mt-0.5 truncate text-xs text-neutral-400">{r.artist}</p>
-              <p className="mt-1 text-[11px] text-neutral-500">
-                {[r.year, format?.name].filter(Boolean).join(" · ")}
-              </p>
-              <div className="mt-2 hidden flex-wrap gap-1 sm:flex">
-                {[...r.genres.slice(0, 2).map(genreLabel), ...moodNames.slice(0, 2)].map((t) => (
-                  <span key={t} className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-neutral-300">
-                    {t}
-                  </span>
-                ))}
-              </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpen();
-                }}
-                className="mt-auto rounded-md bg-(--accent)/15 px-2 py-1.5 text-xs font-medium text-(--accent) hover:bg-(--accent)/25"
-              >
-                Ver ficha
-              </button>
-            </>
-          )}
+    <motion.div
+      ref={ref}
+      className="relative cursor-grab overflow-hidden rounded-xl bg-black/30 ring-1 ring-white/5 [perspective:1100px] active:cursor-grabbing"
+      style={{
+        height: size + 16,
+        touchAction: "pan-y", // en el móvil el scroll vertical sigue funcionando
+        maskImage: "linear-gradient(to right, transparent, black 14%, black 86%, transparent)",
+        WebkitMaskImage: "linear-gradient(to right, transparent, black 14%, black 86%, transparent)",
+      }}
+      onPanStart={() => (panned.current = true)}
+      onPanEnd={(_, info) => {
+        if (!slot.locked && (Math.abs(info.offset.x) > 40 || Math.abs(info.velocity.x) > 350)) onSpin();
+        setTimeout(() => (panned.current = false), 0);
+      }}
+    >
+      {n === 0 ? (
+        <div className="grid h-full place-items-center">
+          <FormatGlyph shape={shape} size={32} />
         </div>
-      </motion.div>
-    </div>
+      ) : (
+        <motion.div className="absolute left-0 top-2 flex" style={{ x, gap, filter: blur }}>
+          {slot.strip.map((rec, k) => (
+            <ChannelItem
+              key={k}
+              index={k}
+              record={rec}
+              shape={shape}
+              size={size}
+              stride={stride}
+              width={width}
+              x={x}
+              chosen={k === endIndex && slot.landed}
+              onOpen={() => !panned.current && onOpen()}
+            />
+          ))}
+        </motion.div>
+      )}
+
+      {/* Marco central: donde se detiene el disco elegido */}
+      <div
+        className={`pointer-events-none absolute top-2 rounded-lg transition-shadow duration-500 ${
+          slot.landed && slot.record
+            ? slot.locked
+              ? "shadow-[0_0_0_2px_var(--accent),0_0_32px_-6px_var(--accent)]"
+              : "shadow-[0_0_0_1px_var(--accent),0_0_28px_-8px_var(--accent)]"
+            : "shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
+        }`}
+        style={{ width: size + 8, height: size + 8, left: width / 2 - size / 2 - 4, top: 4 }}
+      />
+    </motion.div>
+  );
+}
+
+/** Portada del canal: se curva, encoge y apaga según lo lejos que esté del centro. */
+function ChannelItem({
+  index,
+  record,
+  shape,
+  size,
+  stride,
+  width,
+  x,
+  chosen,
+  onOpen,
+}: {
+  index: number;
+  record: RecordItem;
+  shape: Shape;
+  size: number;
+  stride: number;
+  width: number;
+  x: MotionValue<number>;
+  chosen: boolean;
+  onOpen: () => void;
+}) {
+  // -1 en el borde izquierdo, 0 en el centro, 1 en el borde derecho.
+  const t = useTransform(x, (v) => {
+    const d = index * stride + size / 2 + v - width / 2;
+    return Math.max(-1.3, Math.min(1.3, d / (width / 2 || 1)));
+  });
+  const rotateY = useTransform(t, (v) => v * -38);
+  const scale = useTransform(t, (v) => 1 - Math.abs(v) * 0.24);
+  const opacity = useTransform(t, (v) => 1 - Math.min(Math.abs(v), 1) * 0.6);
+
+  return (
+    <motion.button
+      type="button"
+      tabIndex={chosen ? 0 : -1}
+      aria-hidden={!chosen}
+      aria-label={chosen ? `Abrir ${record.title}` : undefined}
+      onClick={() => chosen && onOpen()}
+      style={{ width: size, height: size, rotateY, scale, opacity }}
+      whileHover={chosen ? { y: -3 } : undefined}
+      className={`relative shrink-0 overflow-hidden rounded-md bg-neutral-900 shadow-[0_10px_24px_-10px_rgba(0,0,0,0.9)] ring-1 ring-white/10 ${
+        chosen ? "cursor-pointer" : "cursor-[inherit]"
+      }`}
+    >
+      <Cover file={record.coverFile} shape={shape} size="fill" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.1),transparent_45%)]" />
+    </motion.button>
   );
 }
 
 function SlotInfo({ slot }: { slot: Slot }) {
   return (
-    <div className="h-9 text-center">
+    <div className="h-9 min-w-0 flex-1">
       <AnimatePresence mode="wait">
         {slot.record && slot.landed ? (
           <motion.div
             key={`${slot.record.id}-${slot.spin}`}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0, x: 6 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -6 }}
             transition={{ duration: 0.18 }}
           >
             <p className="truncate text-sm font-medium leading-tight">{slot.record.title}</p>
-            <p className="truncate text-xs text-neutral-500">{slot.record.artist}</p>
+            <p className="truncate text-xs text-neutral-500">
+              {slot.record.artist}
+              {slot.record.year ? ` · ${slot.record.year}` : ""}
+            </p>
           </motion.div>
         ) : slot.record ? (
           <motion.div key="spinning" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="mx-auto mt-1 h-2.5 w-3/4 animate-pulse rounded bg-neutral-800" />
-            <div className="mx-auto mt-1.5 h-2 w-1/2 animate-pulse rounded bg-neutral-800/70" />
+            <div className="mt-1 h-2.5 w-2/3 animate-pulse rounded bg-neutral-800" />
+            <div className="mt-1.5 h-2 w-1/3 animate-pulse rounded bg-neutral-800/70" />
           </motion.div>
         ) : null}
       </AnimatePresence>
