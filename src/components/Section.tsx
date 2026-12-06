@@ -56,6 +56,8 @@ export function Section({
   const [openId, setOpenId] = useState<number | null>(null);
   const [editing, setEditing] = useState<RecordItem | null>(null);
   const [jukebox, setJukebox] = useState(false);
+  // Disco abierto desde la rockola: puede no estar en la lista filtrada de la sección.
+  const [fromJukebox, setFromJukebox] = useState<RecordItem | null>(null);
   const byId = useMemo(() => new Map(formats.map((f) => [f.id, f])), [formats]);
 
   const filter = { moodId: moodFilter, formatId, genreId: genreFilter };
@@ -104,13 +106,19 @@ export function Section({
 
   // La ficha abierta se lee de la lista, así refleja al instante los cambios de moods.
   // Puede ser el disco elegido al azar aunque no esté en la lista filtrada.
-  const opened = openId === null ? null : records?.find((r) => r.id === openId) ?? (picked?.id === openId ? picked : null);
+  const opened =
+    openId === null
+      ? null
+      : (records?.find((r) => r.id === openId) ??
+        (picked?.id === openId ? picked : null) ??
+        (fromJukebox?.id === openId ? fromJukebox : null));
 
   const toggleMood = async (rec: RecordItem, moodId: number) => {
     const next = rec.moodIds.includes(moodId)
       ? rec.moodIds.filter((id) => id !== moodId)
       : [...rec.moodIds, moodId];
     const patch = (ids: number[]) => {
+      setFromJukebox((p) => (p?.id === rec.id ? { ...p, moodIds: ids } : p));
       setRecords((rs) => rs?.map((r) => (r.id === rec.id ? { ...r, moodIds: ids } : r)) ?? rs);
       setPicked((p) => (p?.id === rec.id ? { ...p, moodIds: ids } : p));
     };
@@ -307,6 +315,10 @@ export function Section({
             initialFormat={format}
             formats={formats}
             moods={moods}
+            onOpen={(r) => {
+              setFromJukebox(r);
+              setOpenId(r.id);
+            }}
             onClose={() => setJukebox(false)}
             onError={onError}
           />

@@ -33,7 +33,9 @@ export function Cover({
     <img
       src={convertFileSrc(file, "cover")}
       alt=""
-      loading="lazy"
+      // En listas, carga diferida. En "fill" (rodillos de la rockola) no: el rodillo
+      // se mueve con transform y el navegador nunca las vería entrar en pantalla.
+      loading={fill ? "eager" : "lazy"}
       style={style}
       className={`bg-neutral-800 object-cover ${box}`}
       onError={(e) => (e.currentTarget.style.visibility = "hidden")}
