@@ -54,7 +54,7 @@ pub fn run() {
             commands::lookup_barcode,
             commands::is_mobile,
             commands::pending_covers,
-            commands::download_missing_covers,
+            commands::download_cover,
             commands::list_formats,
             commands::add_format,
             commands::delete_format,

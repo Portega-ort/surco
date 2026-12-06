@@ -20,7 +20,7 @@ type Dialog =
 export default function App() {
   const [formats, setFormats] = useState<Format[]>([]);
   const [moods, setMoods] = useState<Mood[]>([]);
-  const [pendingCovers, setPendingCovers] = useState(0);
+  const [pendingCovers, setPendingCovers] = useState<number[]>([]);
   const [view, setView] = useState<View>("home");
   // Sube cada vez que cambian los discos, para que la sección visible recargue.
   const [refreshKey, setRefreshKey] = useState(0);
@@ -83,7 +83,7 @@ export default function App() {
             </p>
           )}
 
-          <CoversBanner pending={pendingCovers} onDone={recordsChanged} />
+          <CoversBanner pending={pendingCovers} onProgress={recordsChanged} />
 
           <AnimatePresence mode="wait">
             <motion.div

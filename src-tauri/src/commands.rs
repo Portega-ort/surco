@@ -569,44 +569,32 @@ pub fn is_mobile() -> bool {
 
 // ---------- Portadas locales ----------
 
-/// Discos con portada en internet que aún no está guardada en el equipo.
+/// Discos cuya portada aún no está guardada en el equipo.
 #[tauri::command]
-pub async fn pending_covers(state: State<'_, AppState>) -> CmdResult<i64> {
-    sqlx::query_scalar("SELECT COUNT(*) FROM records WHERE cover_url IS NOT NULL AND cover_file IS NULL")
-        .fetch_one(&state.pool)
-        .await
-        .map_err(err)
-}
-
-#[derive(Serialize, Default)]
-pub struct CoverReport {
-    downloaded: i64,
-    /// Cover Art Archive no tiene portada para ese disco.
-    unavailable: i64,
-    failed: i64,
-}
-
-/// Descarga, una a una, las portadas que faltan (red, solo a petición).
-#[tauri::command]
-pub async fn download_missing_covers(state: State<'_, AppState>) -> CmdResult<CoverReport> {
-    let ids: Vec<i64> = sqlx::query_scalar(
+pub async fn pending_covers(state: State<'_, AppState>) -> CmdResult<Vec<i64>> {
+    sqlx::query_scalar(
         "SELECT id FROM records WHERE cover_url IS NOT NULL AND cover_file IS NULL ORDER BY id",
     )
     .fetch_all(&state.pool)
     .await
-    .map_err(err)?;
+    .map_err(err)
+}
 
-    let mut report = CoverReport::default();
-    for (i, id) in ids.into_iter().enumerate() {
-        if i > 0 {
-            // Sin prisas: Cover Art Archive es un servicio gratuito.
-            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-        }
-        match covers::ensure(&state.pool, &state.covers_dir, id).await {
-            Ok(true) => report.downloaded += 1,
-            Ok(false) => report.unavailable += 1,
-            Err(_) => report.failed += 1,
-        }
+/// Resultado de descargar una portada.
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CoverStatus {
+    Saved,
+    /// Cover Art Archive no tiene portada para ese disco.
+    Unavailable,
+}
+
+/// Descarga la portada de un disco a `covers/`. El frontend las pide de una en
+/// una para ir mostrándolas a medida que llegan.
+#[tauri::command]
+pub async fn download_cover(state: State<'_, AppState>, record_id: i64) -> CmdResult<CoverStatus> {
+    match covers::ensure(&state.pool, &state.covers_dir, record_id).await? {
+        true => Ok(CoverStatus::Saved),
+        false => Ok(CoverStatus::Unavailable),
     }
-    Ok(report)
 }

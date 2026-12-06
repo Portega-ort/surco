@@ -30,12 +30,11 @@ export const api = {
   setRecordMoods: (recordId: number, moodIds: number[]) =>
     invoke<void>("set_record_moods", { recordId, moodIds }),
 
-  /** Discos cuya portada aún no está guardada en el equipo. */
-  pendingCovers: () => invoke<number>("pending_covers"),
+  /** Ids de los discos cuya portada aún no está guardada en el equipo. */
+  pendingCovers: () => invoke<number[]>("pending_covers"),
 
-  /** Descarga las portadas que faltan (red, solo a petición). */
-  downloadMissingCovers: () =>
-    invoke<{ downloaded: number; unavailable: number; failed: number }>("download_missing_covers"),
+  /** Descarga una portada de Cover Art Archive a la carpeta local. */
+  downloadCover: (recordId: number) => invoke<"saved" | "unavailable">("download_cover", { recordId }),
 
   listFormats: () => invoke<Format[]>("list_formats"),
 

@@ -40,8 +40,8 @@ Para respaldar, copia esa carpeta entera. Nada se guarda en ninguna nube.
   - `fetch_tracks`, al pulsar "Traer tracklist" en la ficha de un disco: envía el mismo
     identificador. El tracklist se guarda en la base y después se ve sin conexión.
   - Al guardar un disco enlazado a MusicBrainz, su portada se descarga una vez de Cover
-    Art Archive a `covers/`. Si estabas sin conexión, queda pendiente y aparece un aviso
-    con el botón "Descargar".
+    Art Archive a `covers/` (solo se envía el identificador público del disco). Si
+    estabas sin conexión, queda pendiente y se descarga sola al abrir la app.
 - Las portadas se muestran solo desde `covers/`, con el protocolo propio `cover://`
   (que no sirve nada fuera de esa carpeta). La CSP de `tauri.conf.json` no permite
   imágenes de internet: navegar la colección no hace ninguna petición.
