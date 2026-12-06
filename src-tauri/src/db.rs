@@ -32,5 +32,24 @@ pub async fn init(path: PathBuf) -> Result<SqlitePool, sqlx::Error> {
     sqlx::query("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         .execute(&pool)
         .await?;
+    ensure_record_columns(&pool).await?;
     Ok(pool)
+}
+
+/// Columnas añadidas a `records` (datos de coleccionista, lista de deseos).
+/// Igual que `settings`: se añaden si faltan, sin migración, para que una base
+/// usada con esta versión siga abriendo con versiones anteriores (que las ignoran).
+async fn ensure_record_columns(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    let existing: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info('records')")
+        .fetch_all(pool)
+        .await?;
+    for (name, decl) in crate::details::COLUMNS {
+        if !existing.iter().any(|c| c == name) {
+            // Nombres y tipos fijos del programa, nunca del usuario.
+            sqlx::query(&format!("ALTER TABLE records ADD COLUMN {name} {decl}"))
+                .execute(pool)
+                .await?;
+        }
+    }
+    Ok(())
 }

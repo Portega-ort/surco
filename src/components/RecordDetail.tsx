@@ -4,6 +4,7 @@ import { api } from "../api";
 import { genreLabel, shapeAccent } from "../formats";
 import type { Format, Mood, RecordItem, Track } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
+import { gradeLabel, money, shortDate } from "../details";
 import { Cover } from "./Cover";
 import { Sheet, ghostButton, primaryButton } from "./Sheet";
 
@@ -23,6 +24,7 @@ export function RecordDetail({
   onToggleMood,
   onEdit,
   onDelete,
+  onSetOwned,
   onClose,
 }: {
   record: RecordItem;
@@ -31,6 +33,8 @@ export function RecordDetail({
   onToggleMood: (moodId: number) => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** Mover entre "Lo quiero" y la colección. */
+  onSetOwned: (owned: boolean) => Promise<void>;
   onClose: () => void;
 }) {
   const shape = format?.shape ?? "other";
@@ -64,6 +68,21 @@ export function RecordDetail({
       setFetching(false);
     }
   };
+
+  const [moving, setMoving] = useState(false);
+  const bought = [shortDate(record.purchaseDate), money(record.purchasePrice, record.purchaseCurrency)]
+    .filter(Boolean)
+    .join(" · ");
+  const facts = [
+    ["Sello", record.label],
+    ["Nº de catálogo", record.catalogNumber],
+    ["País", record.country],
+    ["Edición", record.edition],
+    [record.owned ? "Estado del disco" : "Estado mínimo", gradeLabel(record.mediaCondition)],
+    [record.owned ? "Estado de la funda" : "Funda mínima", gradeLabel(record.sleeveCondition)],
+    [record.owned ? "Comprado" : "Pagarías hasta", bought || null],
+    ["Ubicación", record.location],
+  ].filter((f): f is [string, string] => !!f[1]);
 
   const discs = [...new Set((tracks ?? []).map((t) => t.disc))];
   const total = (tracks ?? []).reduce((n, t) => n + (t.lengthMs ?? 0), 0);
@@ -102,6 +121,38 @@ export function RecordDetail({
             )}
           </div>
         </header>
+
+        {!record.owned && (
+          <section className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-(--accent)/50 p-3">
+            <p className="flex-1 text-sm text-neutral-300">Está en tu lista «Lo quiero».</p>
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              disabled={moving}
+              onClick={async () => {
+                setMoving(true);
+                await onSetOwned(true);
+                setMoving(false);
+              }}
+              className={primaryButton}
+            >
+              ¡Ya lo tengo!
+            </motion.button>
+          </section>
+        )}
+
+        {facts.length > 0 && (
+          <section>
+            <h3 className="mb-2 text-xs uppercase tracking-widest text-neutral-500">Edición y estado</h3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {facts.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-neutral-500">{k}</dt>
+                  <dd className="min-w-0 break-words text-neutral-200">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
 
         <section>
           <h3 className="mb-2 text-xs uppercase tracking-widest text-neutral-500">Moods</h3>

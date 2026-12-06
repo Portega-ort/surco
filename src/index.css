@@ -24,6 +24,8 @@
   --c-cassette: #fb7185;
   --c-other: #a78bfa;
   --c-home: #fb923c;
+  --c-wish: #f472b6;
+  --on-wish: #0d0d0d;
   --on-vinyl: #0d0d0d;
   --on-cd: #0d0d0d;
   --on-cassette: #0d0d0d;
@@ -170,6 +172,7 @@ body {
   --c-cassette: #ef6a33;
   --c-other: #3fae86;
   --c-home: #ef6a33;
+  --c-wish: #ec6fa0;
   --on-vinyl: #0b0b0b;
   --font-display: "Anton", "Impact", "Arial Narrow", sans-serif;
   --rule: #f6f4ef;
@@ -186,6 +189,8 @@ body {
   --c-cassette: #d94e14;
   --c-other: #23785a;
   --c-home: #d94e14;
+  --c-wish: #b8336a;
+  --on-wish: #ffffff;
   --on-vinyl: #ffffff;
   --on-cassette: #ffffff;
   --on-home: #ffffff;

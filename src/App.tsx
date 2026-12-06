@@ -89,7 +89,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex h-dvh" style={shapeAccent(current?.shape ?? "home")}>
+      <div className="flex h-dvh" style={shapeAccent(view === "wishlist" ? "wish" : (current?.shape ?? "home"))}>
         {themeName === "glass" && <GlassBackdrop refreshKey={refreshKey} />}
         <Sidebar {...nav} />
 
@@ -118,6 +118,21 @@ export default function App() {
             >
               {view === "settings" && (
                 <Settings profile={profile} onProfileSaved={setProfile} onError={onError} />
+              )}
+              {view === "wishlist" && (
+                <Section
+                  wishlist
+                  format={null}
+                  formats={formats}
+                  moods={moods}
+                  refreshKey={refreshKey}
+                  onChanged={recordsChanged}
+                  onAddRecord={() => setDialog({ kind: "addRecord" })}
+                  onAddMood={() => setDialog({ kind: "addMood" })}
+                  onDeleteFormat={(format) => setDialog({ kind: "deleteFormat", format })}
+                  onNavigate={(f) => navigate(f.id)}
+                  onError={onError}
+                />
               )}
               {(view === "home" || current) && (
                 <Section
@@ -160,6 +175,7 @@ export default function App() {
               key="addRecord"
               formats={formats}
               defaultFormatId={current?.id ?? formats[0].id}
+              defaultOwned={view !== "wishlist"}
               onClose={closeDialog}
               onSaved={async () => {
                 setDialog(null);

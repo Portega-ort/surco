@@ -2,6 +2,7 @@ mod backup;
 mod commands;
 mod covers;
 mod db;
+mod details;
 mod musicbrainz;
 mod settings;
 mod storage;
@@ -67,6 +68,7 @@ pub fn run() {
             commands::pick_random,
             commands::add_record,
             commands::delete_record,
+            commands::set_owned,
             commands::list_moods,
             commands::add_mood,
             commands::set_record_moods,

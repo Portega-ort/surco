@@ -1,12 +1,12 @@
 import { motion } from "motion/react";
 import { sectionTitle, shapeAccent } from "../formats";
 import type { Format } from "../types";
-import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
+import { FormatGlyph, HomeGlyph, WishGlyph } from "./FormatGlyph";
 import { Avatar } from "./Profile";
 import { ThemeToggle } from "./ThemeToggle";
 import type { Profile } from "../types";
 
-export type View = "home" | "settings" | number;
+export type View = "home" | "settings" | "wishlist" | number;
 
 interface NavProps {
   formats: Format[];
@@ -31,6 +31,13 @@ const items = (formats: Format[]) => [
     accent: shapeAccent(f.shape),
     icon: (size: number) => <FormatGlyph shape={f.shape} size={size} />,
   })),
+  {
+    view: "wishlist" as View,
+    label: "Lo quiero",
+    count: formats.reduce((n, f) => n + f.wishlistCount, 0),
+    accent: shapeAccent("wish"),
+    icon: (size: number) => <WishGlyph size={size} />,
+  },
 ];
 
 /** Escritorio y tablet: barra lateral. */

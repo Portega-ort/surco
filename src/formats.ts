@@ -14,12 +14,16 @@ export const ACCENT: Record<Shape, string> = {
 export const HOME_ACCENT = "var(--c-home)";
 
 /** Texto legible encima de cada acento (botones rellenos, bloques de color). */
-const ON_ACCENT: Record<Shape | "home", string> = {
+/** Color de "Lo quiero". */
+export const WISH_ACCENT = "var(--c-wish)";
+
+const ON_ACCENT: Record<Shape | "home" | "wish", string> = {
   vinyl: "var(--on-vinyl)",
   cd: "var(--on-cd)",
   cassette: "var(--on-cassette)",
   other: "var(--on-other)",
   home: "var(--on-home)",
+  wish: "var(--on-wish)",
 };
 
 export const SHAPES: { value: Shape; label: string }[] = [
@@ -44,6 +48,6 @@ export const genreLabel = (g: string) => g.charAt(0).toUpperCase() + g.slice(1);
 export const accentVar = (color: string, on?: string) =>
   ({ "--accent": color, ...(on ? { "--on-accent": on } : {}) }) as CSSProperties;
 
-/** Acento (y su color de texto) de un formato, o de Inicio. */
-export const shapeAccent = (shape: Shape | "home") =>
-  accentVar(shape === "home" ? HOME_ACCENT : ACCENT[shape], ON_ACCENT[shape]);
+/** Acento (y su color de texto) de un formato, de Inicio o de "Lo quiero". */
+export const shapeAccent = (shape: Shape | "home" | "wish") =>
+  accentVar(shape === "home" ? HOME_ACCENT : shape === "wish" ? WISH_ACCENT : ACCENT[shape], ON_ACCENT[shape]);

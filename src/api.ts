@@ -18,6 +18,8 @@ export interface Filter {
   moodId: number | null;
   formatId: number | null;
   genreId: number | null;
+  /** true = la lista de deseos ("Lo quiero"); por defecto, la colección. */
+  wishlist?: boolean;
 }
 
 // Los nombres de los argumentos van en camelCase; Tauri los convierte
@@ -25,6 +27,8 @@ export interface Filter {
 export const api = {
   listRecords: (f: Filter) => invoke<RecordItem[]>("list_records", { ...f }),
 
+  /** Mover entre "Lo quiero" y la colección. */
+  setOwned: (id: number, owned: boolean) => invoke<void>("set_owned", { id, owned }),
   pickRandom: (f: Filter) => invoke<RecordItem | null>("pick_random", { ...f }),
 
   addRecord: (rec: NewRecord) => invoke<number>("add_record", { rec }),
