@@ -269,12 +269,12 @@ export function Jukebox({
           </div>
         </div>
 
-        {/* Máquina: el canal y la palanca */}
+        {/* Máquina: el canal */}
         <section className="relative mt-5 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-neutral-900 to-neutral-950 p-4 shadow-2xl sm:p-6">
           <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-(--accent)/60 to-transparent" />
 
-          <div className="flex items-center gap-4 sm:gap-6">
-            <div className="min-w-0 flex-1">
+          <div>
+            <div className="min-w-0">
               {empty ? (
                 <div className="grid h-40 place-items-center text-center text-sm text-neutral-400">
                   No hay discos de este formato con ese filtro. Prueba otro mood o género.
@@ -291,7 +291,6 @@ export function Jukebox({
                 />
               )}
             </div>
-            <Lever disabled={busy} onPull={spin} />
           </div>
 
           <div className="mt-6 flex flex-col items-center gap-2">
@@ -683,38 +682,6 @@ function ResultCard({
         </div>
       </div>
     </motion.div>
-  );
-}
-
-/** Palanca lateral (pantallas medianas en adelante): se tira hacia abajo para girar. */
-function Lever({ disabled, onPull }: { disabled: boolean; onPull: () => void }) {
-  const travel = 100;
-  const y = useMotionValue(0);
-  const fill = useTransform(y, [0, travel], ["0%", "100%"]);
-  return (
-    <div className={`hidden w-12 flex-col items-center gap-2 select-none sm:flex ${disabled ? "opacity-40" : ""}`}>
-      <div className="relative flex justify-center py-1" style={{ height: travel + 48 }}>
-        <div className="absolute inset-y-5 w-1.5 overflow-hidden rounded-full bg-neutral-800 shadow-inner">
-          <motion.div className="w-full rounded-full bg-(--accent)/70" style={{ height: fill }} />
-        </div>
-        <motion.div
-          drag={disabled ? false : "y"}
-          style={{ y }}
-          dragConstraints={{ top: 0, bottom: travel }}
-          dragElastic={0.04}
-          dragSnapToOrigin
-          dragTransition={{ bounceStiffness: 500, bounceDamping: 18 }}
-          onDragEnd={() => {
-            if (y.get() > travel * 0.7) onPull();
-          }}
-          whileHover={disabled ? undefined : { scale: 1.06 }}
-          whileDrag={{ scale: 1.1 }}
-          aria-hidden
-          className="relative z-10 h-10 w-10 cursor-grab rounded-full bg-[radial-gradient(circle_at_35%_30%,#f5f5f5,#8a8a8a_70%)] shadow-[0_6px_16px_rgba(0,0,0,0.6)] ring-1 ring-white/20 active:cursor-grabbing"
-        />
-      </div>
-      <span className="text-[10px] uppercase tracking-[0.3em] text-neutral-600">Tirar</span>
-    </div>
   );
 }
 
