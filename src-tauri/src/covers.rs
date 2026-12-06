@@ -14,7 +14,7 @@ use tauri::http::{header, Request, Response, StatusCode};
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 /// Nombre de archivo válido: solo lo que genera `save` (sin rutas ni "..").
-fn safe_name(name: &str) -> bool {
+pub(crate) fn safe_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64
         && !name.starts_with('.')

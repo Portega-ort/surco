@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  BackupInfo,
+  BackupStatus,
   Candidate,
   Format,
   Genre,
@@ -66,6 +68,9 @@ export const api = {
   listGenres: (formatId: number | null) => invoke<Genre[]>("list_genres", { formatId }),
 
   // Las únicas funciones que usan la red (MusicBrainz). Solo corren cuando tú las pides.
+  /** Por título y artista; `shape` filtra (y ordena) por formato. */
+  searchReleases: (title: string, artist: string, shape: Shape | null) =>
+    invoke<Candidate[]>("search_releases", { title, artist, shape }),
   lookupBarcode: (barcode: string) =>
     invoke<Candidate[]>("lookup_barcode", { barcode }),
 
@@ -85,4 +90,15 @@ export const api = {
   previewMove: (folder: string) => invoke<string>("preview_move", { folder }),
   /** Copia, verifica y reinicia la app: si sale bien, no vuelve. */
   moveData: (folder: string) => invoke<void>("move_data", { folder }),
+
+  // ---------- Respaldos ----------
+  backupStatus: () => invoke<BackupStatus>("backup_status"),
+  setAutoBackup: (enabled: boolean) => invoke<void>("set_auto_backup", { enabled }),
+  /** Pregunta dónde guardar; null si se cancela. */
+  exportBackup: () => invoke<BackupInfo | null>("export_backup"),
+  /** Pregunta qué respaldo y lo describe, sin restaurar; null si se cancela. */
+  chooseBackup: () => invoke<BackupInfo | null>("choose_backup"),
+  /** Guarda la colección actual, restaura y reinicia: si sale bien, no vuelve. */
+  restoreBackup: (path: string) => invoke<void>("restore_backup", { path }),
+  openBackupsDir: () => invoke<void>("open_backups_dir"),
 };

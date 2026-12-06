@@ -1,3 +1,4 @@
+mod backup;
 mod commands;
 mod covers;
 mod db;
@@ -55,6 +56,9 @@ pub fn run() {
             let pool = tauri::async_runtime::block_on(db::init(dir.join(storage::DB_FILE)))?;
             let covers_dir = dir.join(storage::COVERS_DIR);
             std::fs::create_dir_all(&covers_dir)?;
+            // Respaldo automático semanal, en segundo plano para no retrasar el arranque.
+            let version = app.package_info().version.to_string();
+            tauri::async_runtime::spawn(settings::run_auto_backup(pool.clone(), dir.clone(), version));
             app.manage(AppState { pool, covers_dir, data_dir: dir, default_dir, config_path });
             Ok(())
         })
@@ -67,6 +71,7 @@ pub fn run() {
             commands::add_mood,
             commands::set_record_moods,
             commands::lookup_barcode,
+            commands::search_releases,
             commands::is_mobile,
             commands::pending_covers,
             commands::download_cover,
@@ -88,6 +93,12 @@ pub fn run() {
             settings::choose_folder,
             settings::preview_move,
             settings::move_data,
+            settings::backup_status,
+            settings::set_auto_backup,
+            settings::export_backup,
+            settings::choose_backup,
+            settings::restore_backup,
+            settings::open_backups_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Surco");

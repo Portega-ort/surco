@@ -1,5 +1,6 @@
 //! Configuración: perfil local y carpeta de datos.
 
+use crate::backup::{self, BackupInfo};
 use crate::storage;
 use crate::AppState;
 use serde::{Deserialize, Serialize};
@@ -121,6 +122,8 @@ pub fn open_data_dir(state: State<'_, AppState>) -> CmdResult<()> {
 }
 
 /// Diálogo nativo para elegir carpeta. None si el usuario cancela.
+// `return` hace falta: en móvil la rama de escritorio no existe.
+#[allow(clippy::needless_return)]
 #[tauri::command]
 pub async fn choose_folder(app: AppHandle) -> CmdResult<Option<String>> {
     #[cfg(desktop)]
@@ -172,6 +175,131 @@ pub async fn move_data(app: AppHandle, state: State<'_, AppState>, folder: Strin
     // Reabrir todo desde la carpeta nueva; la vieja se borra al arrancar.
     state.pool.close().await;
     app.restart();
+}
+
+// ---------- Respaldos ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupStatus {
+    /// Respaldo automático semanal activado (por defecto, sí).
+    auto: bool,
+    /// Fecha del respaldo automático más reciente ("AAAA-MM-DD").
+    last_auto: Option<String>,
+    backups_dir: String,
+    /// En móvil no hay diálogos para elegir dónde guardar o qué restaurar.
+    can_choose: bool,
+}
+
+const AUTO_KEY: &str = "backup.auto";
+
+#[tauri::command]
+pub async fn backup_status(state: State<'_, AppState>) -> CmdResult<BackupStatus> {
+    let auto = get_setting(&state.pool, AUTO_KEY).await.map_err(err)?.as_deref() != Some("off");
+    let last_auto = backup::auto_backups(&state.data_dir).first().and_then(|p| {
+        // auto-AAAA-MM-DD_HHMM.zip → AAAA-MM-DD
+        p.file_name()?.to_str()?.strip_prefix("auto-")?.get(..10).map(str::to_string)
+    });
+    Ok(BackupStatus {
+        auto,
+        last_auto,
+        backups_dir: state.data_dir.join(backup::BACKUPS_DIR).display().to_string(),
+        can_choose: cfg!(desktop),
+    })
+}
+
+#[tauri::command]
+pub async fn set_auto_backup(state: State<'_, AppState>, enabled: bool) -> CmdResult<()> {
+    put_setting(&state.pool, AUTO_KEY, (!enabled).then_some("off")).await.map_err(err)
+}
+
+/// Pregunta dónde guardar y escribe el respaldo. None si se cancela.
+#[tauri::command]
+pub async fn export_backup(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<BackupInfo>> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_dialog::DialogExt;
+        let stamp = backup::local_stamp(&state.pool, "%Y-%m-%d").await;
+        let Some(dest) = app
+            .dialog()
+            .file()
+            .set_title("Guardar respaldo de Surco")
+            .set_file_name(format!("Surco-respaldo-{stamp}.zip"))
+            .add_filter("Respaldo de Surco", &["zip"])
+            .blocking_save_file()
+            .and_then(|p| p.into_path().ok())
+        else {
+            return Ok(None);
+        };
+        let dest = if dest.extension().is_some_and(|e| e == "zip") { dest } else { dest.with_extension("zip") };
+        let version = app.package_info().version.to_string();
+        return backup::export(&state.pool, &state.data_dir, &dest, &version).await.map(Some);
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, state);
+        Err("No disponible en el móvil".into())
+    }
+}
+
+/// Pide un respaldo y lo describe (sin restaurar nada todavía). None si se cancela.
+// `return` hace falta: en móvil la rama de escritorio no existe.
+#[allow(clippy::needless_return)]
+#[tauri::command]
+pub async fn choose_backup(app: AppHandle) -> CmdResult<Option<BackupInfo>> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_dialog::DialogExt;
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_title("Elige un respaldo de Surco")
+            .add_filter("Respaldo de Surco", &["zip"])
+            .blocking_pick_file()
+            .and_then(|p| p.into_path().ok())
+        else {
+            return Ok(None);
+        };
+        return backup::inspect(&path).map(Some);
+    }
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Err("No disponible en el móvil".into())
+    }
+}
+
+/// Restaura el respaldo `path` (antes guarda la colección actual) y reinicia.
+#[tauri::command]
+pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, path: String) -> CmdResult<()> {
+    let version = app.package_info().version.to_string();
+    match backup::restore(&state.pool, &state.data_dir, std::path::Path::new(&path), &version).await {
+        Ok(()) => app.restart(),
+        // Si falló antes de cerrar la base, la app sigue funcionando con la colección de siempre.
+        Err(e) if !state.pool.is_closed() => Err(e),
+        // Si falló después, la colección anterior quedó en su sitio: reiniciar para reabrirla.
+        Err(_) => app.restart(),
+    }
+}
+
+#[tauri::command]
+pub fn open_backups_dir(state: State<'_, AppState>) -> CmdResult<()> {
+    let dir = state.data_dir.join(backup::BACKUPS_DIR);
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    #[cfg(desktop)]
+    return storage::reveal(&dir).map_err(err);
+    #[cfg(mobile)]
+    Err("No disponible en el móvil".into())
+}
+
+/// Al arrancar: respaldo automático si toca (y no está desactivado).
+pub async fn run_auto_backup(pool: SqlitePool, data_dir: std::path::PathBuf, version: String) {
+    if get_setting(&pool, AUTO_KEY).await.ok().flatten().as_deref() == Some("off") {
+        return;
+    }
+    if let Err(e) = backup::auto_if_due(&pool, &data_dir, &version).await {
+        eprintln!("Respaldo automático: {e}");
+    }
 }
 
 #[cfg(test)]

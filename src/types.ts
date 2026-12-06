@@ -70,6 +70,11 @@ export interface Candidate {
   year: number | null;
   /** MusicBrainz solo distingue los formatos de fábrica. */
   format: Exclude<Shape, "other"> | null;
+  /** Tal como lo escribe MusicBrainz: "Cassette", "2×CD", "12\" Vinyl". */
+  formatLabel: string | null;
+  country: string | null;
+  label: string | null;
+  barcode: string | null;
   coverUrl: string;
 }
 
@@ -78,6 +83,24 @@ export interface Profile {
   name: string | null;
   /** "#rrggbb" del avatar. */
   color: string | null;
+}
+
+export interface BackupInfo {
+  path: string;
+  /** "AAAA-MM-DD HH:MM", hora local de cuando se hizo. */
+  created: string | null;
+  records: number | null;
+  covers: number;
+  appVersion: string | null;
+}
+
+export interface BackupStatus {
+  auto: boolean;
+  /** "AAAA-MM-DD" del respaldo automático más reciente. */
+  lastAuto: string | null;
+  backupsDir: string;
+  /** En móvil no hay diálogos para elegir archivos. */
+  canChoose: boolean;
 }
 
 export interface StorageInfo {

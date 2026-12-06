@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { THEMES, useTheme } from "../theme";
-import type { Profile, StorageInfo } from "../types";
+import type { BackupInfo, BackupStatus, Profile, StorageInfo } from "../types";
 import { Avatar, ProfileFields } from "./Profile";
 import { Sheet, ghostButton, primaryButton } from "./Sheet";
 import { ThemePicker, ThemeToggle } from "./ThemeToggle";
@@ -47,6 +47,11 @@ export function Settings({
   const [moveTo, setMoveTo] = useState<{ folder: string; target: string } | null>(null);
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
+  const [backup, setBackup] = useState<BackupStatus | null>(null);
+  const [backupBusy, setBackupBusy] = useState<"export" | "restore" | null>(null);
+  const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Respaldo elegido para restaurar, a la espera de confirmación.
+  const [toRestore, setToRestore] = useState<BackupInfo | null>(null);
 
   useEffect(() => setDraft(profile ?? { name: null, color: null }), [profile]);
 
@@ -54,7 +59,12 @@ export function Settings({
     api.storageInfo().then(setStorage).catch(onError);
   }, [onError]);
 
+  const loadBackup = useCallback(() => {
+    api.backupStatus().then(setBackup).catch(onError);
+  }, [onError]);
+
   useEffect(() => {
+    loadBackup();
     loadStorage();
     getVersion().then(setVersion).catch(() => {});
   }, [loadStorage]);
@@ -100,6 +110,55 @@ export function Settings({
       setMoveTo(null);
       setMoveError(String(e));
       loadStorage();
+    }
+  };
+
+  const exportBackup = async () => {
+    setBackupMsg(null);
+    setBackupBusy("export");
+    try {
+      const info = await api.exportBackup();
+      if (info)
+        setBackupMsg({
+          ok: true,
+          text: `Respaldo guardado (${info.records ?? "?"} discos, ${info.covers} portadas) en ${info.path}`,
+        });
+    } catch (e) {
+      setBackupMsg({ ok: false, text: String(e) });
+    } finally {
+      setBackupBusy(null);
+    }
+  };
+
+  const chooseBackup = async () => {
+    setBackupMsg(null);
+    try {
+      const info = await api.chooseBackup();
+      if (info) setToRestore(info);
+    } catch (e) {
+      setBackupMsg({ ok: false, text: String(e) });
+    }
+  };
+
+  const doRestore = async () => {
+    if (!toRestore) return;
+    setBackupBusy("restore");
+    try {
+      await api.restoreBackup(toRestore.path); // si sale bien, la app se reinicia
+    } catch (e) {
+      setBackupBusy(null);
+      setToRestore(null);
+      setBackupMsg({ ok: false, text: String(e) });
+    }
+  };
+
+  const toggleAuto = async (enabled: boolean) => {
+    setBackup((b) => (b ? { ...b, auto: enabled } : b));
+    try {
+      await api.setAutoBackup(enabled);
+    } catch (e) {
+      loadBackup();
+      onError(e);
     }
   };
 
@@ -193,6 +252,51 @@ export function Settings({
         </p>
       </Block>
 
+      <Block title="Respaldos" delay={0.125}>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={backup?.auto ?? true}
+            onChange={(e) => toggleAuto(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-(--accent)"
+          />
+          <span>
+            <span className="block text-sm">Respaldo automático semanal</span>
+            <span className="block text-xs text-neutral-500">
+              Una copia a la semana en la carpeta «respaldos», junto a tu colección; se guardan las 4 más
+              recientes.{" "}
+              {backup?.lastAuto ? `Último: ${backup.lastAuto}.` : "Se hará la próxima vez que abras Surco."}
+            </span>
+          </span>
+        </label>
+        {backup?.canChoose && (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={exportBackup} disabled={backupBusy !== null} className={secondaryButton}>
+              {backupBusy === "export" ? "Guardando…" : "Guardar respaldo…"}
+            </button>
+            <button onClick={chooseBackup} disabled={backupBusy !== null} className={secondaryButton}>
+              Restaurar un respaldo…
+            </button>
+            <button onClick={() => api.openBackupsDir().catch(onError)} className={secondaryButton}>
+              Abrir carpeta de respaldos
+            </button>
+          </div>
+        )}
+        {backupMsg && (
+          <p
+            className={`break-all text-sm ${
+              backupMsg.ok ? "text-(--accent-ink)" : "text-amber-300 light:text-amber-700"
+            }`}
+          >
+            {backupMsg.text}
+          </p>
+        )}
+        <p className="text-xs text-neutral-500">
+          Un respaldo es un archivo .zip con tu colección y tus portadas. Guárdalo en un disco externo o donde
+          quieras; también sirve para pasar tu colección a otro equipo.
+        </p>
+      </Block>
+
       <Block title="Privacidad" delay={0.15}>
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-neutral-400">
           <li>Todo se guarda en este equipo. No hay cuentas en internet ni sincronización.</li>
@@ -210,6 +314,41 @@ export function Settings({
       </p>
 
       <AnimatePresence>
+        {toRestore && (
+          <Sheet title="Restaurar respaldo" onClose={() => backupBusy === null && setToRestore(null)}>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-neutral-500">Hecho</dt>
+              <dd>{toRestore.created ?? "fecha desconocida"}</dd>
+              <dt className="text-neutral-500">Discos</dt>
+              <dd>{toRestore.records ?? "?"}</dd>
+              <dt className="text-neutral-500">Portadas</dt>
+              <dd>{toRestore.covers}</dd>
+              {toRestore.appVersion && (
+                <>
+                  <dt className="text-neutral-500">Versión</dt>
+                  <dd>Surco {toRestore.appVersion}</dd>
+                </>
+              )}
+            </dl>
+            <p className="break-all rounded-lg bg-neutral-900 px-3 py-2 font-mono text-xs">{toRestore.path}</p>
+            <p className="text-sm text-neutral-400">
+              Esto reemplaza tu colección actual por la del respaldo. Antes, Surco guarda la actual en la
+              carpeta «respaldos» por si quieres volver atrás. Después se reinicia.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={() => setToRestore(null)} disabled={backupBusy !== null} className={ghostButton}>
+                Cancelar
+              </button>
+              <button
+                onClick={doRestore}
+                disabled={backupBusy !== null}
+                className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-40"
+              >
+                {backupBusy === "restore" ? "Restaurando…" : "Restaurar y reiniciar"}
+              </button>
+            </div>
+          </Sheet>
+        )}
         {moveTo && (
           <Sheet title="Mover tu colección" onClose={() => !moving && setMoveTo(null)}>
             <p className="text-sm text-neutral-300">Surco va a mover tu colección y tus portadas a:</p>

@@ -477,6 +477,17 @@ pub async fn lookup_barcode(barcode: String) -> CmdResult<Vec<Candidate>> {
     musicbrainz::lookup(&barcode).await
 }
 
+/// Búsqueda por título y artista (para lo que no tiene código en MusicBrainz).
+/// `shape` filtra por formato: "vinyl", "cd" o "cassette".
+#[tauri::command]
+pub async fn search_releases(
+    title: String,
+    artist: String,
+    shape: Option<String>,
+) -> CmdResult<Vec<Candidate>> {
+    musicbrainz::search(&title, &artist, shape.as_deref()).await
+}
+
 // ---------- Formatos ----------
 
 const SHAPES: [&str; 4] = ["vinyl", "cd", "cassette", "other"];

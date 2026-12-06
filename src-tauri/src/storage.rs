@@ -59,6 +59,7 @@ pub fn remove_old_copy(dir: &Path) {
         let _ = fs::remove_file(dir.join(f));
     }
     let _ = fs::remove_dir_all(dir.join(COVERS_DIR));
+    let _ = fs::remove_dir_all(dir.join(crate::backup::BACKUPS_DIR));
     let _ = fs::remove_dir(dir); // falla (y no pasa nada) si tiene otras cosas
 }
 
@@ -132,11 +133,14 @@ async fn copy_inner(pool: &SqlitePool, from: &Path, to: &Path) -> Result<(), Str
         .await
         .map_err(|x| e("No se pudo copiar la colección", &x))?;
 
-    if let Ok(entries) = fs::read_dir(from.join(COVERS_DIR)) {
+    // Portadas y respaldos automáticos viajan con la colección.
+    for (sub, what) in [(COVERS_DIR, "una portada"), (crate::backup::BACKUPS_DIR, "un respaldo")] {
+        let Ok(entries) = fs::read_dir(from.join(sub)) else { continue };
+        fs::create_dir_all(to.join(sub)).map_err(|x| e("No se pudo crear la carpeta", &x))?;
         for entry in entries.flatten() {
             if entry.path().is_file() {
-                fs::copy(entry.path(), to.join(COVERS_DIR).join(entry.file_name()))
-                    .map_err(|x| e("No se pudo copiar una portada", &x))?;
+                fs::copy(entry.path(), to.join(sub).join(entry.file_name()))
+                    .map_err(|x| e(&format!("No se pudo copiar {what}"), &x))?;
             }
         }
     }

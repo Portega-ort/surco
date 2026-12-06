@@ -38,6 +38,8 @@ export function RecordSheet({
   const [genreInput, setGenreInput] = useState("");
   const [genreStatus, setGenreStatus] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  // El resultado elegido es de otro formato: se ofrece cambiarlo (no se cambia solo).
+  const [formatHint, setFormatHint] = useState<{ formatId: number; label: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -50,13 +52,45 @@ export function RecordSheet({
   const [savedId, setSavedId] = useState<number | null>(record?.id ?? null);
   const shape = formats.find((f) => f.id === form.formatId)?.shape ?? "other";
 
+  // MusicBrainz solo distingue los formatos de fábrica: "other" no filtra.
+  const searchShape = shape === "other" ? null : shape;
+  const textReady = !!(form.title.trim() || form.artist.trim());
+
+  /** Los del formato del disco primero (orden estable: conserva la relevancia). */
+  const byShape = (found: Candidate[]) =>
+    searchShape ? [...found].sort((a, b) => Number(a.format !== searchShape) - Number(b.format !== searchShape)) : found;
+
   const search = async (code = form.barcode) => {
     setBusy(true);
     setMsg(null);
+    setFormatHint(null);
     try {
-      const found = await api.lookupBarcode(code);
+      const found = byShape(await api.lookupBarcode(code));
       setCandidates(found);
-      if (found.length === 0) setMsg("MusicBrainz no tiene ese código. Captura los datos a mano.");
+      if (found.length === 0)
+        setMsg(
+          textReady
+            ? "MusicBrainz no tiene ese código. Prueba «Buscar por título y artista»."
+            : "MusicBrainz no tiene ese código (pasa mucho con cassettes y ediciones antiguas). Escribe el título o el artista y busca por texto.",
+        );
+    } catch (e) {
+      setMsg(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Para lo que no tiene código en MusicBrainz: muchos cassettes, ediciones antiguas o regionales. */
+  const searchText = async () => {
+    setBusy(true);
+    setMsg(null);
+    setFormatHint(null);
+    try {
+      const found = await api.searchReleases(form.title, form.artist, searchShape);
+      setCandidates(found);
+      if (found.length === 0) setMsg("MusicBrainz no encontró ese disco. Puedes capturarlo a mano.");
+      else if (searchShape && !found.some((c) => c.format === searchShape))
+        setMsg("No hay ediciones de este formato en MusicBrainz; estas son de otros formatos.");
     } catch (e) {
       setMsg(String(e));
     } finally {
@@ -86,14 +120,16 @@ export function RecordSheet({
   };
 
   const useCandidate = (c: Candidate) => {
-    // MusicBrainz solo conoce los formatos de fábrica; si no coincide, se respeta el elegido.
+    // El formato que elegiste se respeta: un resultado de CD no convierte tu cassette en CD.
+    // Si no coinciden, se ofrece cambiarlo con un toque.
     const match = formats.find((f) => f.builtin && f.shape === c.format);
+    setFormatHint(match && c.format !== shape ? { formatId: match.id, label: c.formatLabel ?? match.name } : null);
     setForm((f) => ({
       ...f,
       title: c.title,
       artist: c.artist,
       year: c.year ? String(c.year) : f.year,
-      formatId: match?.id ?? f.formatId,
+      barcode: f.barcode || c.barcode || "",
       mbid: c.mbid,
       coverUrl: c.coverUrl,
     }));
@@ -215,38 +251,65 @@ export function RecordSheet({
         )}
       </AnimatePresence>
       <p className="text-xs text-neutral-500">
-        "Buscar" consulta MusicBrainz (datos abiertos) y, al elegir un resultado, sus géneros. Son las
-        únicas veces que la app usa internet.
+        "Buscar" consulta MusicBrainz (datos abiertos) por código o por título y artista y, al elegir un
+        resultado, sus géneros. Son las únicas veces que la app usa internet.
       </p>
-
-      {candidates.length > 0 && (
-        <ul className="space-y-1">
-          {candidates.map((c) => (
-            <li key={c.mbid}>
-              <button
-                onClick={() => useCandidate(c)}
-                className="w-full rounded-lg border border-neutral-800 p-2 text-left text-sm hover:border-(--accent)"
-              >
-                <span className="font-medium">{c.title}</span>
-                <span className="text-neutral-400">
-                  {" "}
-                  — {c.artist}
-                  {c.year ? ` (${c.year})` : ""}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
 
       <input className={inputClass} placeholder="Título" value={form.title} onChange={(e) => set("title", e.target.value)} />
       <input className={inputClass} placeholder="Artista" value={form.artist} onChange={(e) => set("artist", e.target.value)} />
+      <button
+        onClick={searchText}
+        disabled={busy || !textReady}
+        className="text-xs text-(--accent-ink) underline-offset-4 hover:underline disabled:no-underline disabled:opacity-40"
+      >
+        {busy ? "Buscando…" : "Buscar por título y artista en MusicBrainz"}
+      </button>
+
+      {candidates.length > 0 && (
+        <ul className="space-y-1">
+          {candidates.map((c) => {
+            const other = searchShape !== null && c.format !== searchShape;
+            const details = [c.formatLabel, c.country, c.year, c.label].filter(Boolean).join(" · ");
+            return (
+              <li key={c.mbid}>
+                <button
+                  onClick={() => useCandidate(c)}
+                  className={`w-full rounded-lg border p-2 text-left text-sm hover:border-(--accent) ${
+                    other ? "border-dashed border-neutral-800 opacity-75" : "border-neutral-800"
+                  }`}
+                >
+                  <span className="font-medium">{c.title}</span>
+                  <span className="text-neutral-400"> — {c.artist}</span>
+                  {details && <span className="block text-xs text-neutral-500">{details}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {formatHint && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-400">
+          Ese resultado es {formatHint.label}; tu disco sigue en el formato que elegiste.
+          <button
+            onClick={() => {
+              setForm((f) => ({ ...f, formatId: formatHint.formatId }));
+              setFormatHint(null);
+            }}
+            className="text-(--accent-ink) underline-offset-4 hover:underline"
+          >
+            Cambiarlo
+          </button>
+        </p>
+      )}
       <div className="flex gap-2">
         <input className={inputClass} placeholder="Año" inputMode="numeric" value={form.year} onChange={(e) => set("year", e.target.value)} />
         <select
           className={inputClass}
           value={form.formatId}
-          onChange={(e) => setForm((f) => ({ ...f, formatId: Number(e.target.value) }))}
+          onChange={(e) => {
+            setForm((f) => ({ ...f, formatId: Number(e.target.value) }));
+            setFormatHint(null);
+          }}
         >
           {formats.map((f) => (
             <option key={f.id} value={f.id}>
