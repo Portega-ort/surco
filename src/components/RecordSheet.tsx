@@ -5,6 +5,8 @@ import { genreLabel } from "../formats";
 import { isMobile, scanNative } from "../scanner";
 import type { Candidate, Format, NewRecord, RecordItem } from "../types";
 import { CoverEditor, type CoverChange } from "./CoverEditor";
+import { CollectorFields, type CollectorDraft } from "./CollectorFields";
+import { lastCurrency, rememberCurrency } from "../details";
 import { Sheet, ghostButton, inputClass, primaryButton } from "./Sheet";
 
 // El lector de códigos pesa ~450 KB: solo se descarga al abrir la cámara.
@@ -15,12 +17,15 @@ export function RecordSheet({
   record,
   formats,
   defaultFormatId,
+  defaultOwned = true,
   onClose,
   onSaved,
 }: {
   record?: RecordItem;
   formats: Format[];
   defaultFormatId: number;
+  /** Al agregar desde "Lo quiero", el disco nuevo va a la lista de deseos. */
+  defaultOwned?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -34,6 +39,20 @@ export function RecordSheet({
     coverUrl: record?.coverUrl ?? "",
     notes: record?.notes ?? "",
   });
+  const [owned, setOwned] = useState(record?.owned ?? defaultOwned);
+  const [collector, setCollector] = useState<CollectorDraft>({
+    label: record?.label ?? "",
+    catalogNumber: record?.catalogNumber ?? "",
+    country: record?.country ?? "",
+    edition: record?.edition ?? "",
+    mediaCondition: record?.mediaCondition ?? "",
+    sleeveCondition: record?.sleeveCondition ?? "",
+    purchaseDate: record?.purchaseDate ?? "",
+    purchasePrice: record?.purchasePrice != null ? String(record.purchasePrice) : "",
+    purchaseCurrency: record?.purchaseCurrency ?? "",
+    location: record?.location ?? "",
+  });
+  const patchCollector = (p: Partial<CollectorDraft>) => setCollector((c) => ({ ...c, ...p }));
   const [genres, setGenres] = useState<string[]>(record?.genres ?? []);
   const [genreInput, setGenreInput] = useState("");
   const [genreStatus, setGenreStatus] = useState<string | null>(null);
@@ -124,6 +143,13 @@ export function RecordSheet({
     // Si no coinciden, se ofrece cambiarlo con un toque.
     const match = formats.find((f) => f.builtin && f.shape === c.format);
     setFormatHint(match && c.format !== shape ? { formatId: match.id, label: c.formatLabel ?? match.name } : null);
+    // Datos de la edición: solo rellenan lo que esté vacío.
+    setCollector((d) => ({
+      ...d,
+      label: d.label || c.label || "",
+      catalogNumber: d.catalogNumber || c.catalogNumber || "",
+      country: d.country || c.country || "",
+    }));
     setForm((f) => ({
       ...f,
       title: c.title,
@@ -161,7 +187,27 @@ export function RecordSheet({
       setMsg("El año debe ser un número");
       return;
     }
+    const priceText = collector.purchasePrice.trim().replace(",", ".");
+    const price = priceText ? Number(priceText) : null;
+    if (price !== null && (!Number.isFinite(price) || price < 0)) {
+      setMsg("El precio debe ser un número, como 350 o 349.90");
+      return;
+    }
+    // Con precio y sin moneda, se usa la última que escribiste.
+    const currency = collector.purchaseCurrency.trim() || (price !== null ? lastCurrency() : null) || null;
+    const opt = (v: string) => v.trim() || null;
     const rec: NewRecord = {
+      owned,
+      label: opt(collector.label),
+      catalogNumber: opt(collector.catalogNumber),
+      country: opt(collector.country),
+      edition: opt(collector.edition),
+      mediaCondition: collector.mediaCondition || null,
+      sleeveCondition: collector.sleeveCondition || null,
+      purchaseDate: owned ? opt(collector.purchaseDate) : null,
+      purchasePrice: price,
+      purchaseCurrency: currency,
+      location: owned ? opt(collector.location) : null,
       title: form.title,
       artist: form.artist,
       year,
@@ -176,6 +222,7 @@ export function RecordSheet({
     setSaving(true);
     setMsg(null);
     try {
+      rememberCurrency(currency);
       let id = savedId;
       if (id === null) {
         id = await api.addRecord(rec);
@@ -200,7 +247,26 @@ export function RecordSheet({
   };
 
   return (
-    <Sheet title={record ? "Editar disco" : "Agregar disco"} onClose={onClose}>
+    <Sheet title={record ? "Editar disco" : owned ? "Agregar disco" : "Agregar a Lo quiero"} onClose={onClose}>
+      <div role="radiogroup" aria-label="Dónde va el disco" className="flex rounded-lg border border-neutral-800 p-0.5 text-sm">
+        {[
+          { value: true, label: "En mi colección" },
+          { value: false, label: "Lo quiero" },
+        ].map((o) => (
+          <button
+            key={String(o.value)}
+            type="button"
+            role="radio"
+            aria-checked={owned === o.value}
+            onClick={() => setOwned(o.value)}
+            className={`flex-1 rounded-md px-3 py-1.5 transition-colors ${
+              owned === o.value ? "bg-neutral-800 text-fg" : "text-neutral-500 hover:text-neutral-300"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
       <CoverEditor
         currentFile={record?.coverFile ?? null}
         shape={shape}
@@ -361,6 +427,8 @@ export function RecordSheet({
         )}
         {genreStatus && <p className="text-xs text-neutral-500">{genreStatus}</p>}
       </div>
+
+      <CollectorFields value={collector} onChange={patchCollector} owned={owned} />
 
       <textarea
         className={inputClass}

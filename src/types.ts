@@ -7,7 +7,10 @@ export interface Format {
   shape: Shape;
   /** Vinilo, CD y Cassette vienen de fábrica y no se pueden borrar. */
   builtin: boolean;
+  /** Discos en la colección. */
   recordCount: number;
+  /** Discos de este formato en "Lo quiero". */
+  wishlistCount: number;
 }
 
 export interface Mood {
@@ -15,7 +18,27 @@ export interface Mood {
   name: string;
 }
 
-export interface RecordItem {
+/** Escala de estado de Goldmine (la de Discogs y las tiendas). */
+export type Grade = "M" | "NM" | "VG+" | "VG" | "G+" | "G" | "F" | "P";
+
+/** Datos de coleccionista; todos opcionales. */
+export interface RecordDetails {
+  label: string | null;
+  catalogNumber: string | null;
+  country: string | null;
+  /** Texto libre: "Reedición 2015", "180 g"… */
+  edition: string | null;
+  mediaCondition: Grade | null;
+  sleeveCondition: Grade | null;
+  /** "AAAA-MM-DD". */
+  purchaseDate: string | null;
+  purchasePrice: number | null;
+  /** Código ISO: "MXN", "USD"… */
+  purchaseCurrency: string | null;
+  location: string | null;
+}
+
+export interface RecordItem extends RecordDetails {
   id: number;
   title: string;
   artist: string;
@@ -30,12 +53,14 @@ export interface RecordItem {
   notes: string | null;
   /** UTC, "AAAA-MM-DD HH:MM:SS". */
   createdAt: string;
+  /** false = está en "Lo quiero" (lista de deseos), aún no en la colección. */
+  owned: boolean;
   moodIds: number[];
   /** En minúsculas, como los da MusicBrainz. */
   genres: string[];
 }
 
-export interface NewRecord {
+export interface NewRecord extends RecordDetails {
   title: string;
   artist: string;
   year: number | null;
@@ -45,6 +70,7 @@ export interface NewRecord {
   coverUrl: string | null;
   notes: string | null;
   genres: string[];
+  owned: boolean;
 }
 
 export interface Track {
@@ -74,6 +100,7 @@ export interface Candidate {
   formatLabel: string | null;
   country: string | null;
   label: string | null;
+  catalogNumber: string | null;
   barcode: string | null;
   coverUrl: string;
 }
@@ -112,4 +139,25 @@ export interface StorageInfo {
   coverCount: number;
   /** En iOS/Android no se puede elegir otra carpeta. */
   canMove: boolean;
+}
+
+export interface ImportPreview {
+  source: "surco" | "discogs";
+  /** Filas leídas, válidas o no. */
+  rows: number;
+  toImport: number;
+  duplicates: number;
+  /** Los primeros errores, por fila. */
+  problems: string[];
+  problemCount: number;
+  newFormats: string[];
+  byFormat: [string, number][];
+  /** El CSV de Surco dice a qué lista va cada disco; el de Discogs no. */
+  hasDestination: boolean;
+  sample: string[];
+}
+
+export interface Exported {
+  path: string;
+  records: number;
 }

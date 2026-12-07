@@ -103,3 +103,17 @@ export function HomeGlyph({ size = 24 }: { size?: number }) {
     </svg>
   );
 }
+
+/** Icono de "Lo quiero": un disco con un corazón en la etiqueta. */
+export function WishGlyph({ size = 24 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 48 48" style={{ width: size, height: size }} aria-hidden>
+      <circle cx="24" cy="24" r="21" fill="#121212" style={{ stroke: "var(--c-wish)" }} strokeWidth="1.5" strokeDasharray="4 3" />
+      <circle cx="24" cy="24" r="15" fill="none" stroke="#242424" />
+      <path
+        d="M24 32 C16 26 14.5 22.5 16.5 19.5 C18.5 16.8 22 17.5 24 20.2 C26 17.5 29.5 16.8 31.5 19.5 C33.5 22.5 32 26 24 32 Z"
+        style={{ fill: "var(--c-wish)" }}
+      />
+    </svg>
+  );
+}

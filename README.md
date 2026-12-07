@@ -44,6 +44,18 @@ La carpeta elegida se recuerda en `config.json`, en la carpeta de configuración
 - Además, una vez a la semana Surco hace un respaldo automático en `respaldos/`, dentro
   de la carpeta de datos, y conserva los 4 más recientes. Se puede desactivar.
 
+### Importar y exportar CSV
+
+- **Configuración → Importar y exportar → Importar CSV…** lee la exportación de tu
+  colección de Discogs (en Discogs: Colección → Exportar) o un CSV hecho con Surco.
+  Antes de importar muestra cuántos discos son nuevos, cuáles ya tienes (no se
+  repiten) y qué filas no se pueden leer. Del CSV de Discogs se toman artista, título,
+  año, formato, sello, nº de catálogo, estado del disco y de la funda, fecha de compra y
+  notas; tú eliges si van a tu colección o a «Lo quiero». La importación es todo o nada.
+- **Exportar a CSV…** guarda toda la colección (y «Lo quiero») en un CSV con separador
+  de comas y BOM, que se abre bien en Excel, Numbers o LibreOffice. No incluye portadas:
+  para una copia completa, usa un respaldo.
+
 Nada se guarda en ninguna nube.
 
 ## Privacidad
@@ -83,14 +95,16 @@ src-tauri/src/
   lib.rs                arranque, estado compartido (pool de SQLite)
   db.rs                 conexión + migraciones
   commands.rs           comandos que llama el frontend
-  musicbrainz.rs        búsqueda por código de barras, géneros y tracklist
+  musicbrainz.rs        búsqueda por código de barras o texto, géneros y tracklist
+  details.rs            datos de coleccionista (sello, estado, compra, ubicación)
+  csvio.rs              importar (Surco o Discogs) y exportar CSV
+  backup.rs             respaldos .zip
   covers.rs             descarga de portadas y protocolo cover://
 src-tauri/migrations/   esquema SQL (records, formats, moods, genres, tracks y tablas de unión)
 ```
 
 ## Ideas para después
 
-- Importar/exportar CSV.
 - Moods sugeridos a partir de los géneros.
 
 ## Licencia

@@ -17,6 +17,7 @@ pub struct Candidate {
     pub format_label: Option<String>,
     pub country: Option<String>,
     pub label: Option<String>,
+    pub catalog_number: Option<String>,
     pub barcode: Option<String>,
     pub cover_url: String,
 }
@@ -43,6 +44,8 @@ struct Release {
 #[derive(Deserialize)]
 struct LabelInfo {
     label: Option<Label>,
+    #[serde(rename = "catalog-number")]
+    catalog_number: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -268,11 +271,11 @@ fn to_candidate(r: Release) -> Candidate {
         .filter_map(|m| m.format)
         .collect();
     let format = formats.iter().find_map(|f| shape_of(f)).map(str::to_string);
-    let label = r
-        .label_info
-        .unwrap_or_default()
+    let label_info = r.label_info.unwrap_or_default();
+    let label = label_info.iter().find_map(|l| l.label.as_ref().map(|l| l.name.clone()));
+    let catalog_number = label_info
         .into_iter()
-        .find_map(|l| l.label.map(|l| l.name));
+        .find_map(|l| l.catalog_number.filter(|c| !c.is_empty() && c != "[none]"));
 
     Candidate {
         cover_url: format!("https://coverartarchive.org/release/{}/front-500", r.id),
@@ -284,6 +287,7 @@ fn to_candidate(r: Release) -> Candidate {
         format_label: format_label(&formats),
         country: r.country.filter(|c| !c.is_empty()),
         label,
+        catalog_number,
         barcode: r.barcode.filter(|b| !b.is_empty()),
     }
 }
@@ -434,6 +438,7 @@ mod tests {
         assert_eq!(c.format.as_deref(), Some("cassette"));
         assert_eq!(c.format_label.as_deref(), Some("Cassette"));
         assert_eq!(c.label.as_deref(), Some("Epic"));
+        assert_eq!(c.catalog_number.as_deref(), Some("EPC 40-85930"));
         assert_eq!(c.country.as_deref(), Some("XE"));
         assert_eq!(c.year, Some(1982));
     }

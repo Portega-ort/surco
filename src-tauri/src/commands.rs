@@ -1,4 +1,5 @@
 use crate::covers;
+use crate::details::{self, Details};
 use crate::musicbrainz::{self, Candidate};
 use crate::AppState;
 use serde::{Deserialize, Serialize};
@@ -20,7 +21,7 @@ fn clean(s: Option<String>) -> Option<String> {
 const SEP: char = '\u{1f}';
 
 /// Normaliza géneros: minúsculas, sin espacios sobrantes, sin repetidos, máximo 10.
-fn clean_genres(genres: Vec<String>) -> Vec<String> {
+pub(crate) fn clean_genres(genres: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for g in genres {
         let g = g.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
@@ -47,6 +48,9 @@ struct RecordRow {
     cover_file: Option<String>,
     notes: Option<String>,
     created_at: String,
+    #[sqlx(flatten)]
+    details: Details,
+    owned: bool,
     mood_ids: Option<String>,
     genres: Option<String>,
 }
@@ -67,6 +71,10 @@ pub struct Record {
     notes: Option<String>,
     /// UTC, "AAAA-MM-DD HH:MM:SS": ordena "Agregados recientemente".
     created_at: String,
+    #[serde(flatten)]
+    details: Details,
+    /// false = en la lista de deseos ("Lo quiero"), no en la colección.
+    owned: bool,
     mood_ids: Vec<i64>,
     genres: Vec<String>,
 }
@@ -89,6 +97,8 @@ impl From<RecordRow> for Record {
             cover_file: r.cover_file,
             notes: r.notes,
             created_at: r.created_at,
+            details: r.details,
+            owned: r.owned,
             mood_ids,
             genres: r
                 .genres
@@ -111,6 +121,15 @@ pub struct NewRecord {
     notes: Option<String>,
     #[serde(default)]
     genres: Vec<String>,
+    #[serde(flatten, default)]
+    details: Details,
+    /// Por defecto, a la colección; false = a la lista de deseos.
+    #[serde(default = "yes")]
+    owned: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -127,6 +146,8 @@ struct Filter {
     mood_id: Option<i64>,
     format_id: Option<i64>,
     genre_id: Option<i64>,
+    /// true = la colección; false = la lista de deseos.
+    owned: bool,
 }
 
 async fn fetch(pool: &SqlitePool, f: Filter, random: bool) -> Result<Vec<Record>, sqlx::Error> {
@@ -137,7 +158,7 @@ async fn fetch(pool: &SqlitePool, f: Filter, random: bool) -> Result<Vec<Record>
         "r.artist COLLATE NOCASE, r.year, r.title COLLATE NOCASE"
     };
     let sql = format!(
-        "SELECT r.id, r.title, r.artist, r.year, r.format_id, r.barcode, r.mbid, r.cover_url, r.cover_file, r.notes, r.created_at,
+        "SELECT r.id, r.title, r.artist, r.year, r.format_id, r.barcode, r.mbid, r.cover_url, r.cover_file, r.notes, r.created_at, {cols}, r.owned,
                 (SELECT group_concat(mood_id) FROM record_moods WHERE record_id = r.id) AS mood_ids,
                 (SELECT group_concat(g.name, char(31)) FROM record_genres rg
                    JOIN genres g ON g.id = rg.genre_id WHERE rg.record_id = r.id) AS genres
@@ -145,12 +166,19 @@ async fn fetch(pool: &SqlitePool, f: Filter, random: bool) -> Result<Vec<Record>
          WHERE (?1 IS NULL OR EXISTS (SELECT 1 FROM record_moods WHERE record_id = r.id AND mood_id = ?1))
            AND (?2 IS NULL OR r.format_id = ?2)
            AND (?3 IS NULL OR EXISTS (SELECT 1 FROM record_genres WHERE record_id = r.id AND genre_id = ?3))
-         ORDER BY {order}"
+           AND r.owned = ?4
+         ORDER BY {order}",
+        cols = details::SQL_COLUMNS
+            .split(", ")
+            .map(|c| format!("r.{c}"))
+            .collect::<Vec<_>>()
+            .join(", ")
     );
     let rows = sqlx::query_as::<_, RecordRow>(&sql)
         .bind(f.mood_id)
         .bind(f.format_id)
         .bind(f.genre_id)
+        .bind(f.owned)
         .fetch_all(pool)
         .await?;
     Ok(rows.into_iter().map(Record::from).collect())
@@ -164,8 +192,10 @@ pub async fn list_records(
     mood_id: Option<i64>,
     format_id: Option<i64>,
     genre_id: Option<i64>,
+    wishlist: Option<bool>,
 ) -> CmdResult<Vec<Record>> {
-    fetch(&state.pool, Filter { mood_id, format_id, genre_id }, false).await.map_err(err)
+    let owned = !wishlist.unwrap_or(false);
+    fetch(&state.pool, Filter { mood_id, format_id, genre_id, owned }, false).await.map_err(err)
 }
 
 /// Elige un disco al azar, opcionalmente dentro de un mood, formato y/o género.
@@ -176,7 +206,9 @@ pub async fn pick_random(
     format_id: Option<i64>,
     genre_id: Option<i64>,
 ) -> CmdResult<Option<Record>> {
-    let mut rows = fetch(&state.pool, Filter { mood_id, format_id, genre_id }, true).await.map_err(err)?;
+    // Solo de la colección: lo que está en "Lo quiero" aún no se puede poner.
+    let filter = Filter { mood_id, format_id, genre_id, owned: true };
+    let mut rows = fetch(&state.pool, filter, true).await.map_err(err)?;
     Ok(rows.pop())
 }
 
@@ -203,7 +235,7 @@ fn required(rec: &NewRecord) -> CmdResult<(String, String)> {
 }
 
 /// Reemplaza los géneros de un disco, creando los que no existan.
-async fn save_genres(
+pub(crate) async fn save_genres(
     tx: &mut sqlx::SqliteConnection,
     record_id: i64,
     genres: Vec<String>,
@@ -232,13 +264,17 @@ async fn save_genres(
 #[tauri::command]
 pub async fn add_record(state: State<'_, AppState>, rec: NewRecord) -> CmdResult<i64> {
     let (title, artist) = required(&rec)?;
+    let det = rec.details.clone().cleaned()?;
 
     // Disco y géneros se guardan juntos: o todo o nada.
     let mut tx = state.pool.begin().await.map_err(err)?;
-    let res = sqlx::query(
-        "INSERT INTO records (title, artist, year, format_id, barcode, mbid, cover_url, notes)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-    )
+    let sql = format!(
+        "INSERT INTO records (title, artist, year, format_id, barcode, mbid, cover_url, notes, owned, {})
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, {})",
+        details::SQL_COLUMNS,
+        (10..10 + details::COUNT).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ")
+    );
+    let q = sqlx::query(&sql)
     .bind(title)
     .bind(artist)
     .bind(rec.year)
@@ -247,9 +283,8 @@ pub async fn add_record(state: State<'_, AppState>, rec: NewRecord) -> CmdResult
     .bind(clean(rec.mbid))
     .bind(clean(rec.cover_url))
     .bind(clean(rec.notes))
-    .execute(&mut *tx)
-    .await
-    .map_err(record_write_err)?;
+    .bind(rec.owned);
+    let res = det.bind(q).execute(&mut *tx).await.map_err(record_write_err)?;
     let id = res.last_insert_rowid();
 
     save_genres(&mut tx, id, rec.genres).await.map_err(err)?;
@@ -264,6 +299,7 @@ pub async fn add_record(state: State<'_, AppState>, rec: NewRecord) -> CmdResult
 #[tauri::command]
 pub async fn update_record(state: State<'_, AppState>, id: i64, rec: NewRecord) -> CmdResult<()> {
     let (title, artist) = required(&rec)?;
+    let det = rec.details.clone().cleaned()?;
     let mbid = clean(rec.mbid);
     let cover_url = clean(rec.cover_url);
     let old_cover_url: Option<String> =
@@ -282,11 +318,18 @@ pub async fn update_record(state: State<'_, AppState>, id: i64, rec: NewRecord) 
         .execute(&mut *tx)
         .await
         .map_err(err)?;
-    let res = sqlx::query(
+    let sets = details::SQL_COLUMNS
+        .split(", ")
+        .enumerate()
+        .map(|(i, c)| format!("{c} = ?{}", 11 + i))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = format!(
         "UPDATE records SET title = ?2, artist = ?3, year = ?4, format_id = ?5, barcode = ?6,
-                mbid = ?7, cover_url = ?8, notes = ?9
-         WHERE id = ?1",
-    )
+                mbid = ?7, cover_url = ?8, notes = ?9, owned = ?10, {sets}
+         WHERE id = ?1"
+    );
+    let q = sqlx::query(&sql)
     .bind(id)
     .bind(title)
     .bind(artist)
@@ -296,9 +339,8 @@ pub async fn update_record(state: State<'_, AppState>, id: i64, rec: NewRecord) 
     .bind(&mbid)
     .bind(&cover_url)
     .bind(clean(rec.notes))
-    .execute(&mut *tx)
-    .await
-    .map_err(record_write_err)?;
+    .bind(rec.owned);
+    let res = det.bind(q).execute(&mut *tx).await.map_err(record_write_err)?;
     if res.rows_affected() == 0 {
         return Err("Ese disco ya no existe".into());
     }
@@ -322,6 +364,24 @@ pub async fn delete_record(state: State<'_, AppState>, id: i64) -> CmdResult<()>
         .execute(&state.pool)
         .await
         .map_err(err)?;
+    Ok(())
+}
+
+/// Pasa un disco de "Lo quiero" a la colección (o al revés). Al conseguirlo,
+/// si no tenía fecha de compra, se pone la de hoy.
+#[tauri::command]
+pub async fn set_owned(state: State<'_, AppState>, id: i64, owned: bool) -> CmdResult<()> {
+    sqlx::query(
+        "UPDATE records SET owned = ?2,
+                purchase_date = CASE WHEN ?2 = 1 AND purchase_date IS NULL
+                                     THEN date('now', 'localtime') ELSE purchase_date END
+         WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(owned)
+    .execute(&state.pool)
+    .await
+    .map_err(err)?;
     Ok(())
 }
 
@@ -390,7 +450,7 @@ pub async fn list_genres(state: State<'_, AppState>, format_id: Option<i64>) -> 
          FROM genres g
          JOIN record_genres rg ON rg.genre_id = g.id
          JOIN records r ON r.id = rg.record_id
-         WHERE ?1 IS NULL OR r.format_id = ?1
+         WHERE (?1 IS NULL OR r.format_id = ?1) AND r.owned = 1
          GROUP BY g.id
          ORDER BY record_count DESC, g.name",
     )
@@ -499,11 +559,15 @@ pub struct Format {
     name: String,
     shape: String,
     builtin: bool,
+    /// Discos en la colección.
     record_count: i64,
+    /// Discos de este formato en "Lo quiero".
+    wishlist_count: i64,
 }
 
 const FORMAT_SELECT: &str = "SELECT f.id, f.name, f.shape, f.builtin,
-        (SELECT COUNT(*) FROM records WHERE format_id = f.id) AS record_count
+        (SELECT COUNT(*) FROM records WHERE format_id = f.id AND owned = 1) AS record_count,
+        (SELECT COUNT(*) FROM records WHERE format_id = f.id AND owned = 0) AS wishlist_count
      FROM formats f";
 
 #[tauri::command]
@@ -640,4 +704,46 @@ pub async fn remove_cover(state: State<'_, AppState>, record_id: i64) -> CmdResu
 #[tauri::command]
 pub async fn restore_cover(state: State<'_, AppState>, record_id: i64) -> CmdResult<bool> {
     covers::restore(&state.pool, &state.covers_dir, record_id).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wishlist_is_kept_apart_and_details_roundtrip() {
+        tauri::async_runtime::block_on(async {
+            let dir = std::env::temp_dir().join(format!("surco-cmd-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let pool = crate::db::init(dir.join("surco.db")).await.unwrap();
+
+            let det = Details {
+                label: Some("Columbia".into()),
+                catalog_number: Some("CL 1355".into()),
+                media_condition: Some("VG+".into()),
+                purchase_price: Some(450.0),
+                purchase_currency: Some("MXN".into()),
+                location: Some("Estante 1".into()),
+                ..Default::default()
+            };
+            let sql = format!(
+                "INSERT INTO records (title, artist, format_id, owned, {}) VALUES ('Kind of Blue', 'Miles Davis', 1, 0, {})",
+                details::SQL_COLUMNS,
+                (1..=details::COUNT).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ")
+            );
+            det.bind(sqlx::query(&sql)).execute(&pool).await.unwrap();
+
+            let all = |owned| Filter { mood_id: None, format_id: None, genre_id: None, owned };
+            assert!(fetch(&pool, all(true), false).await.unwrap().is_empty(), "no está en la colección");
+            assert!(fetch(&pool, all(true), true).await.unwrap().is_empty(), "ni sale al azar");
+            let wish = fetch(&pool, all(false), false).await.unwrap();
+            assert_eq!(wish.len(), 1);
+            assert_eq!(wish[0].details, det);
+            assert!(!wish[0].owned);
+
+            pool.close().await;
+            std::fs::remove_dir_all(dir).unwrap();
+        });
+    }
 }

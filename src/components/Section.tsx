@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { genreLabel, sectionTitle } from "../formats";
 import type { Format, Genre, Mood, RecordItem } from "../types";
-import { FormatGlyph, HomeGlyph } from "./FormatGlyph";
+import { FormatGlyph, HomeGlyph, WishGlyph } from "./FormatGlyph";
+import { money } from "../details";
 import { Jukebox } from "./Jukebox";
 import { FilterBar } from "./FilterBar";
 import { Cover } from "./Cover";
@@ -43,6 +44,7 @@ export function Section({
   onDeleteFormat,
   onNavigate,
   onError,
+  wishlist = false,
 }: {
   format: Format | null;
   formats: Format[];
@@ -53,6 +55,8 @@ export function Section({
   onAddMood: () => void;
   onDeleteFormat: (f: Format) => void;
   onNavigate: (f: Format) => void;
+  /** La lista de deseos ("Lo quiero") en vez de la colección. */
+  wishlist?: boolean;
   onError: (e: unknown) => void;
 }) {
   const formatId = format?.id ?? null;
@@ -72,22 +76,24 @@ export function Section({
   const [sort, setSort] = useState<Sort>("artist");
   const byId = useMemo(() => new Map(formats.map((f) => [f.id, f])), [formats]);
 
-  const filter = { moodId: moodFilter, formatId, genreId: genreFilter };
+  const filter = { moodId: moodFilter, formatId, genreId: genreFilter, wishlist };
 
   useEffect(() => {
     let alive = true;
     api
-      .listRecords({ moodId: moodFilter, formatId, genreId: genreFilter })
+      .listRecords({ moodId: moodFilter, formatId, genreId: genreFilter, wishlist })
       .then((r) => alive && setRecords(r))
       .catch(onError);
     return () => {
       alive = false;
     };
-  }, [moodFilter, genreFilter, formatId, refreshKey, onError]);
+  }, [moodFilter, genreFilter, formatId, refreshKey, onError, wishlist]);
 
   // Solo los géneros que hay en esta sección.
   useEffect(() => {
     let alive = true;
+    // Los géneros de los filtros son los de la colección; "Lo quiero" no los usa.
+    if (wishlist) return;
     api
       .listGenres(formatId)
       .then((g) => {
@@ -100,7 +106,7 @@ export function Section({
     return () => {
       alive = false;
     };
-  }, [formatId, refreshKey, onError]);
+  }, [formatId, refreshKey, onError, wishlist]);
 
   const pick = async () => {
     setPicked(null);
@@ -170,19 +176,29 @@ export function Section({
   }, [records, query, sort]);
 
   const filtering = moodFilter !== null || genreFilter !== null;
-  const isHome = format === null;
+  const isHome = format === null && !wishlist;
+  // En "Lo quiero": cuánto costaría todo, si todos los precios van en la misma moneda.
+  const wishTotal = (() => {
+    if (!wishlist || !records) return null;
+    const priced = records.filter((r) => r.purchasePrice !== null);
+    const currencies = new Set(priced.map((r) => r.purchaseCurrency));
+    if (priced.length === 0 || currencies.size !== 1) return null;
+    return money(priced.reduce((n, r) => n + (r.purchasePrice ?? 0), 0), priced[0].purchaseCurrency);
+  })();
   const pickedFormat = picked ? byId.get(picked.formatId) : undefined;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
       <header className="t-header flex items-center gap-4">
         <motion.div
-          key={formatId ?? "home"}
+          key={wishlist ? "wish" : (formatId ?? "home")}
           initial={{ scale: 0.6, rotate: -90, opacity: 0 }}
           animate={{ scale: 1, rotate: 0, opacity: 1 }}
           transition={{ type: "spring", damping: 16, stiffness: 180 }}
         >
-          {format ? (
+          {wishlist ? (
+            <WishGlyph size={56} />
+          ) : format ? (
             <FormatGlyph shape={format.shape} size={56} playing={pickState === "shuffling"} />
           ) : (
             <HomeGlyph size={56} />
@@ -190,10 +206,14 @@ export function Section({
         </motion.div>
         <div className="min-w-0 flex-1">
           <h1 className="t-h1 truncate text-2xl font-semibold tracking-tight">
-            {format ? sectionTitle(format) : "Tu colección"}
+            {wishlist ? "Lo quiero" : format ? sectionTitle(format) : "Tu colección"}
           </h1>
           <p className="truncate text-sm text-neutral-500">
-            {records === null ? "…" : collectionSummary(records)}
+            {records === null
+              ? "…"
+              : wishlist
+                ? `${records.length} ${records.length === 1 ? "disco" : "discos"} en tu lista${wishTotal ? ` · ${wishTotal}` : ""}`
+                : collectionSummary(records)}
             {filtering && " con este filtro"}
           </p>
         </div>
@@ -211,6 +231,7 @@ export function Section({
         </div>
       )}
 
+      {!wishlist && (
       <section className="mt-5 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <motion.button
@@ -264,6 +285,7 @@ export function Section({
           )}
         </div>
       </section>
+      )}
 
       <AnimatePresence mode="wait">
         {pickState === "empty" && (
@@ -357,7 +379,9 @@ export function Section({
           <p>
             {moodFilter !== null || genreFilter !== null
               ? "Ningún disco de aquí coincide con este filtro."
-              : "Aún no hay discos aquí."}
+              : wishlist
+                ? "Tu lista está vacía. Agrega los discos que andas buscando."
+                : "Aún no hay discos aquí."}
           </p>
           {moodFilter === null && genreFilter === null && (
             <button onClick={onAddRecord} className="text-(--accent-ink) underline-offset-4 hover:underline">
@@ -411,6 +435,15 @@ export function Section({
             onDelete={() => {
               setToDelete(opened);
               setOpenId(null);
+            }}
+            onSetOwned={async (owned) => {
+              try {
+                await api.setOwned(opened.id, owned);
+                setOpenId(null); // pasa a la colección: ya no está en esta lista
+                await onChanged();
+              } catch (e) {
+                onError(e);
+              }
             }}
             onClose={() => setOpenId(null)}
           />

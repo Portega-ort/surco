@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { THEMES, useTheme } from "../theme";
-import type { BackupInfo, BackupStatus, Profile, StorageInfo } from "../types";
+import type { BackupInfo, BackupStatus, ImportPreview, Profile, StorageInfo } from "../types";
 import { Avatar, ProfileFields } from "./Profile";
 import { Sheet, ghostButton, primaryButton } from "./Sheet";
 import { ThemePicker, ThemeToggle } from "./ThemeToggle";
@@ -32,10 +32,13 @@ function Block({ title, children, delay }: { title: string; children: ReactNode;
 export function Settings({
   profile,
   onProfileSaved,
+  onRecordsChanged,
   onError,
 }: {
   profile: Profile | null;
   onProfileSaved: (p: Profile) => void;
+  /** Tras importar: recarga contadores y descarga las portadas pendientes. */
+  onRecordsChanged: () => void;
   onError: (e: unknown) => void;
 }) {
   const { name: themeName } = useTheme();
@@ -52,6 +55,11 @@ export function Settings({
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // Respaldo elegido para restaurar, a la espera de confirmación.
   const [toRestore, setToRestore] = useState<BackupInfo | null>(null);
+  // CSV elegido y lo que pasaría al importarlo, a la espera de confirmación.
+  const [toImport, setToImport] = useState<{ path: string; preview: ImportPreview } | null>(null);
+  const [destination, setDestination] = useState<"collection" | "wishlist">("collection");
+  const [csvBusy, setCsvBusy] = useState<"export" | "import" | null>(null);
+  const [csvMsg, setCsvMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => setDraft(profile ?? { name: null, color: null }), [profile]);
 
@@ -149,6 +157,53 @@ export function Settings({
       setBackupBusy(null);
       setToRestore(null);
       setBackupMsg({ ok: false, text: String(e) });
+    }
+  };
+
+  const exportCsv = async () => {
+    setCsvMsg(null);
+    setCsvBusy("export");
+    try {
+      const r = await api.exportCsv();
+      if (r) setCsvMsg({ ok: true, text: `${r.records} ${r.records === 1 ? "disco exportado" : "discos exportados"} a ${r.path}` });
+    } catch (e) {
+      setCsvMsg({ ok: false, text: String(e) });
+    } finally {
+      setCsvBusy(null);
+    }
+  };
+
+  const chooseCsv = async () => {
+    setCsvMsg(null);
+    try {
+      const path = await api.chooseCsv();
+      if (!path) return;
+      setDestination("collection");
+      setToImport({ path, preview: await api.previewImport(path) });
+    } catch (e) {
+      setCsvMsg({ ok: false, text: String(e) });
+    }
+  };
+
+  const doImport = async () => {
+    if (!toImport) return;
+    setCsvBusy("import");
+    try {
+      const n = await api.importCsv(toImport.path, destination);
+      setToImport(null);
+      setCsvMsg({
+        ok: true,
+        text:
+          n === 0
+            ? "No había discos nuevos que importar."
+            : `${n} ${n === 1 ? "disco importado" : "discos importados"}. Las portadas se descargan en segundo plano.`,
+      });
+      onRecordsChanged();
+      loadStorage();
+    } catch (e) {
+      setCsvMsg({ ok: false, text: String(e) });
+    } finally {
+      setCsvBusy(null);
     }
   };
 
@@ -297,6 +352,33 @@ export function Settings({
         </p>
       </Block>
 
+      {backup?.canChoose && (
+        <Block title="Importar y exportar" delay={0.14}>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={chooseCsv} disabled={csvBusy !== null} className={secondaryButton}>
+              Importar CSV…
+            </button>
+            <button onClick={exportCsv} disabled={csvBusy !== null} className={secondaryButton}>
+              {csvBusy === "export" ? "Exportando…" : "Exportar a CSV…"}
+            </button>
+          </div>
+          {csvMsg && (
+            <p
+              className={`break-all text-sm ${
+                csvMsg.ok ? "text-(--accent-ink)" : "text-amber-300 light:text-amber-700"
+              }`}
+            >
+              {csvMsg.text}
+            </p>
+          )}
+          <p className="text-xs text-neutral-500">
+            Importa la exportación de tu colección de Discogs (Colección → Exportar) o un CSV hecho con Surco. Los
+            discos que ya tienes no se repiten. El CSV exportado se abre en cualquier hoja de cálculo; para una
+            copia completa, con portadas, usa un respaldo.
+          </p>
+        </Block>
+      )}
+
       <Block title="Privacidad" delay={0.15}>
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-neutral-400">
           <li>Todo se guarda en este equipo. No hay cuentas en internet ni sincronización.</li>
@@ -349,6 +431,52 @@ export function Settings({
             </div>
           </Sheet>
         )}
+        {toImport && (
+          <Sheet title="Importar CSV" onClose={() => csvBusy === null && setToImport(null)}>
+            <ImportSummary preview={toImport.preview} path={toImport.path} />
+            {!toImport.preview.hasDestination && toImport.preview.toImport > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs text-neutral-500">¿A dónde van?</p>
+                <div className="flex gap-2">
+                  {(
+                    [
+                      ["collection", "Mi colección"],
+                      ["wishlist", "Lo quiero"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      onClick={() => setDestination(value)}
+                      className={`t-chip rounded-full border px-3 py-1.5 text-sm ${
+                        destination === value
+                          ? "border-(--accent) bg-(--accent) text-on-accent"
+                          : "border-neutral-700 text-neutral-300 hover:border-neutral-500"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={() => setToImport(null)} disabled={csvBusy !== null} className={ghostButton}>
+                Cancelar
+              </button>
+              <button
+                onClick={doImport}
+                disabled={csvBusy !== null || toImport.preview.toImport === 0}
+                className={primaryButton}
+              >
+                {csvBusy === "import"
+                  ? "Importando…"
+                  : toImport.preview.toImport === 0
+                    ? "Nada que importar"
+                    : `Importar ${toImport.preview.toImport}`}
+              </button>
+            </div>
+          </Sheet>
+        )}
         {moveTo && (
           <Sheet title="Mover tu colección" onClose={() => !moving && setMoveTo(null)}>
             <p className="text-sm text-neutral-300">Surco va a mover tu colección y tus portadas a:</p>
@@ -368,6 +496,64 @@ export function Settings({
           </Sheet>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** Lo que pasará al importar: cuántos, repetidos, errores y una muestra. */
+function ImportSummary({ preview: p, path }: { preview: ImportPreview; path: string }) {
+  return (
+    <div className="space-y-3">
+      <p className="break-all rounded-lg bg-neutral-900 px-3 py-2 font-mono text-xs">{path}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-neutral-500">Origen</dt>
+        <dd>{p.source === "discogs" ? "Exportación de Discogs" : "CSV de Surco"}</dd>
+        <dt className="text-neutral-500">Filas</dt>
+        <dd>{p.rows}</dd>
+        <dt className="text-neutral-500">Nuevos</dt>
+        <dd className="font-medium">{p.toImport}</dd>
+        {p.duplicates > 0 && (
+          <>
+            <dt className="text-neutral-500">Ya los tienes</dt>
+            <dd>{p.duplicates} (no se repiten)</dd>
+          </>
+        )}
+        {p.byFormat.length > 0 && (
+          <>
+            <dt className="text-neutral-500">Formatos</dt>
+            <dd>{p.byFormat.map(([name, n]) => `${name}: ${n}`).join(" · ")}</dd>
+          </>
+        )}
+        {p.newFormats.length > 0 && (
+          <>
+            <dt className="text-neutral-500">Se crean</dt>
+            <dd>{p.newFormats.join(", ")}</dd>
+          </>
+        )}
+      </dl>
+      {p.sample.length > 0 && (
+        <ul className="space-y-0.5 text-sm text-neutral-400">
+          {p.sample.map((s, i) => (
+            <li key={i} className="truncate">
+              {s}
+            </li>
+          ))}
+          {p.toImport > p.sample.length && <li className="text-neutral-600">y {p.toImport - p.sample.length} más…</li>}
+        </ul>
+      )}
+      {p.problemCount > 0 && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm">
+          <p className="text-amber-300 light:text-amber-700">
+            {p.problemCount} {p.problemCount === 1 ? "fila no se puede leer y se salta" : "filas no se pueden leer y se saltan"}:
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-neutral-400">
+            {p.problems.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+            {p.problemCount > p.problems.length && <li>…</li>}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

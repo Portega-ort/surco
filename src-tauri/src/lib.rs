@@ -1,7 +1,9 @@
 mod backup;
 mod commands;
 mod covers;
+mod csvio;
 mod db;
+mod details;
 mod musicbrainz;
 mod settings;
 mod storage;
@@ -67,6 +69,7 @@ pub fn run() {
             commands::pick_random,
             commands::add_record,
             commands::delete_record,
+            commands::set_owned,
             commands::list_moods,
             commands::add_mood,
             commands::set_record_moods,
@@ -99,6 +102,10 @@ pub fn run() {
             settings::choose_backup,
             settings::restore_backup,
             settings::open_backups_dir,
+            csvio::preview_import,
+            csvio::import_csv,
+            csvio::export_csv,
+            csvio::choose_csv,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Surco");

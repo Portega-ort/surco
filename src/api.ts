@@ -12,12 +12,16 @@ import type {
   Shape,
   StorageInfo,
   Track,
+  Exported,
+  ImportPreview,
 } from "./types";
 
 export interface Filter {
   moodId: number | null;
   formatId: number | null;
   genreId: number | null;
+  /** true = la lista de deseos ("Lo quiero"); por defecto, la colección. */
+  wishlist?: boolean;
 }
 
 // Los nombres de los argumentos van en camelCase; Tauri los convierte
@@ -25,6 +29,8 @@ export interface Filter {
 export const api = {
   listRecords: (f: Filter) => invoke<RecordItem[]>("list_records", { ...f }),
 
+  /** Mover entre "Lo quiero" y la colección. */
+  setOwned: (id: number, owned: boolean) => invoke<void>("set_owned", { id, owned }),
   pickRandom: (f: Filter) => invoke<RecordItem | null>("pick_random", { ...f }),
 
   addRecord: (rec: NewRecord) => invoke<number>("add_record", { rec }),
@@ -101,4 +107,15 @@ export const api = {
   /** Guarda la colección actual, restaura y reinicia: si sale bien, no vuelve. */
   restoreBackup: (path: string) => invoke<void>("restore_backup", { path }),
   openBackupsDir: () => invoke<void>("open_backups_dir"),
+
+  // ---------- CSV (Surco o Discogs) ----------
+  /** Pregunta qué CSV abrir; null si se cancela. */
+  chooseCsv: () => invoke<string | null>("choose_csv"),
+  /** Lee el CSV y cuenta qué pasaría, sin tocar la colección. */
+  previewImport: (path: string) => invoke<ImportPreview>("preview_import", { path }),
+  /** Todo o nada; devuelve cuántos discos se agregaron. */
+  importCsv: (path: string, destination: "collection" | "wishlist") =>
+    invoke<number>("import_csv", { path, destination }),
+  /** Pregunta dónde guardar; null si se cancela. */
+  exportCsv: () => invoke<Exported | null>("export_csv"),
 };
