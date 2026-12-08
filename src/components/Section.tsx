@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
+import { useBack } from "../back";
 import { genreLabel, sectionTitle } from "../formats";
 import type { Format, Genre, Mood, Profile, RecordItem } from "../types";
 import { FormatGlyph, HomeGlyph, WishGlyph } from "./FormatGlyph";
@@ -156,6 +157,9 @@ export function Section({
     return () => window.removeEventListener("keydown", onKey);
   }, [selected, bulk]);
 
+  // "Atrás" sale de la selección (si hay una hoja encima, la cierra a ella primero).
+  useBack(selected !== null, () => setSelected(null));
+
   const toggleSelected = (id: number) =>
     setSelected((s) => {
       const next = new Set(s);
@@ -234,6 +238,11 @@ export function Section({
     // "artist" ya viene así de la base de datos.
     return list;
   }, [records, query, sort]);
+
+  // Vecinos del disco abierto en la lista que se ve, para pasar de uno a otro deslizando.
+  const openPos = openId !== null && shown ? shown.findIndex((r) => r.id === openId) : -1;
+  const prevRecord = openPos > 0 ? shown![openPos - 1] : null;
+  const nextRecord = openPos >= 0 && openPos < shown!.length - 1 ? shown![openPos + 1] : null;
 
   const filtering = moodFilter !== null || genreFilter !== null;
   const isHome = format === null && !wishlist;
@@ -499,6 +508,7 @@ export function Section({
                 index={i}
                 selected={selected ? selected.has(r.id) : undefined}
                 onOpen={() => (selected ? toggleSelected(r.id) : setOpenId(r.id))}
+                onLongPress={() => (selected ? toggleSelected(r.id) : setSelected(new Set([r.id])))}
               />
             ))}
           </AnimatePresence>
@@ -547,6 +557,8 @@ export function Section({
             onActivity={() => void onChanged()}
             onError={onError}
             onClose={() => setOpenId(null)}
+            onPrev={prevRecord ? () => setOpenId(prevRecord.id) : undefined}
+            onNext={nextRecord ? () => setOpenId(nextRecord.id) : undefined}
           />
         )}
         {bulk && selected && selected.size > 0 && (
