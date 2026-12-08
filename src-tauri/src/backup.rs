@@ -27,6 +27,74 @@ const AUTO_KEEP: usize = 4;
 const AUTO_EVERY: Duration = Duration::from_secs(7 * 24 * 3600);
 const STAGING: &str = ".restaurando";
 
+// Topes al restaurar: un .zip trucado («zip bomba») puede ocupar unos KB y
+// descomprimirse en gigas hasta llenar el disco. Ninguno de estos topes lo
+// alcanza un respaldo real.
+const MAX_ENTRIES: usize = 100_000;
+const MAX_DB_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_COVER_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
+const MAX_TOTAL_BYTES: u64 = 16 * 1024 * 1024 * 1024;
+/// Las portadas ya van comprimidas (JPEG/PNG) y la base comprime poco: un
+/// respaldo real se expande unas pocas veces; una bomba, miles.
+const MAX_RATIO: u64 = 50;
+const MIN_BUDGET: u64 = 256 * 1024 * 1024;
+
+/// Cuánto se permite extraer en total de un zip de `zip_len` bytes.
+fn budget(zip_len: u64) -> u64 {
+    zip_len.saturating_mul(MAX_RATIO).clamp(MIN_BUDGET, MAX_TOTAL_BYTES)
+}
+
+fn limit_for(entry: &Entry) -> u64 {
+    match entry {
+        Entry::Db => MAX_DB_BYTES,
+        Entry::Cover(_) => MAX_COVER_BYTES,
+        Entry::Manifest => MAX_MANIFEST_BYTES,
+        Entry::Other => 0,
+    }
+}
+
+const TOO_BIG: &str = "El respaldo no es válido: descomprimido ocuparía demasiado (¿está dañado o manipulado?)";
+
+/// Abre el zip y rechaza de entrada lo que declara tamaños imposibles.
+/// Lo declarado puede mentir: al extraer se vuelve a contar (ver `copy_limited`).
+fn open_checked(path: &Path, not_zip: &str) -> Result<(zip::ZipArchive<File>, u64), String> {
+    let file = File::open(path).map_err(|x| e("No se pudo abrir el archivo", x))?;
+    let zip_len = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut zip = zip::ZipArchive::new(file).map_err(|_| not_zip.to_string())?;
+    if zip.len() > MAX_ENTRIES {
+        return Err(TOO_BIG.into());
+    }
+    let budget = budget(zip_len);
+    let mut declared: u64 = 0;
+    for i in 0..zip.len() {
+        let f = zip.by_index_raw(i).map_err(|x| e("Respaldo dañado", x))?;
+        let kind = entry_kind(&f.name().unwrap_or_default());
+        if matches!(kind, Entry::Other) {
+            continue;
+        }
+        if f.size() > limit_for(&kind) {
+            return Err(TOO_BIG.into());
+        }
+        declared = declared.saturating_add(f.size());
+        if declared > budget {
+            return Err(TOO_BIG.into());
+        }
+    }
+    Ok((zip, budget))
+}
+
+/// Copia como mucho `limit` bytes (y lo que quede de `budget`); si hay más, error.
+fn copy_limited(r: &mut impl Read, w: &mut impl Write, limit: u64, budget: &mut u64) -> Result<(), String> {
+    let cap = limit.min(*budget);
+    let n = io::copy(&mut r.take(cap + 1), w).map_err(|x| e("No se pudo extraer el respaldo", x))?;
+    if n > cap {
+        return Err(TOO_BIG.into());
+    }
+    *budget -= n;
+    Ok(())
+}
+
 #[derive(Serialize, Deserialize)]
 struct Manifest {
     app: String,
@@ -164,8 +232,8 @@ fn write_zip(
 
 /// Lee un respaldo sin tocar nada, para mostrarlo antes de restaurarlo.
 pub fn inspect(path: &Path) -> Result<BackupInfo, String> {
-    let file = File::open(path).map_err(|x| e("No se pudo abrir el archivo", x))?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|_| "Ese archivo no es un respaldo de Surco (no es un .zip válido)")?;
+    let (mut zip, mut budget) =
+        open_checked(path, "Ese archivo no es un respaldo de Surco (no es un .zip válido)")?;
     let mut has_db = false;
     let mut covers = 0;
     let mut manifest: Option<Manifest> = None;
@@ -177,7 +245,7 @@ pub fn inspect(path: &Path) -> Result<BackupInfo, String> {
             Entry::Cover(_) => covers += 1,
             Entry::Manifest => {
                 let mut buf = Vec::new();
-                if f.read_to_end(&mut buf).is_ok() {
+                if copy_limited(&mut f, &mut buf, MAX_MANIFEST_BYTES, &mut budget).is_ok() {
                     manifest = serde_json::from_slice(&buf).ok();
                 }
             }
@@ -221,13 +289,13 @@ fn entry_kind(name: &str) -> Entry {
 fn stage(zip_path: &Path, staging: &Path) -> Result<(), String> {
     let _ = fs::remove_dir_all(staging);
     fs::create_dir_all(staging.join(storage::COVERS_DIR)).map_err(|x| e("No se pudo preparar la restauración", x))?;
-    let file = File::open(zip_path).map_err(|x| e("No se pudo abrir el respaldo", x))?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|x| e("Respaldo dañado", x))?;
+    let (mut zip, mut budget) = open_checked(zip_path, "Respaldo dañado: no es un .zip válido")?;
     let mut has_db = false;
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(|x| e("Respaldo dañado", x))?;
         let name = f.name().map(|n| n.to_string()).unwrap_or_default();
-        let target = match entry_kind(&name) {
+        let kind = entry_kind(&name);
+        let target = match &kind {
             Entry::Db => {
                 has_db = true;
                 staging.join(storage::DB_FILE)
@@ -236,7 +304,7 @@ fn stage(zip_path: &Path, staging: &Path) -> Result<(), String> {
             Entry::Manifest | Entry::Other => continue,
         };
         let mut out = File::create(&target).map_err(|x| e("No se pudo extraer el respaldo", x))?;
-        io::copy(&mut f, &mut out).map_err(|x| e("No se pudo extraer el respaldo", x))?;
+        copy_limited(&mut f, &mut out, limit_for(&kind), &mut budget)?;
     }
     if !has_db {
         return Err("Ese archivo no es un respaldo de Surco (no contiene la colección)".into());
@@ -453,6 +521,73 @@ mod tests {
             fs::remove_dir_all(a).unwrap();
             fs::remove_dir_all(b).unwrap();
         });
+    }
+
+    /// Un zip pequeño cuyo `name` se descomprime en `size` bytes de ceros.
+    fn bomb(path: &Path, name: &str, size: usize) {
+        let mut z = zip::ZipWriter::new(File::create(path).unwrap());
+        let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        z.start_file(storage::DB_FILE, opts).unwrap();
+        z.write_all(b"SQLite format 3\0").unwrap();
+        z.start_file(name, opts.large_file(size as u64 > u32::MAX as u64)).unwrap();
+        let chunk = vec![0u8; 1024 * 1024];
+        for _ in 0..size / chunk.len() {
+            z.write_all(&chunk).unwrap();
+        }
+        z.finish().unwrap();
+    }
+
+    #[test]
+    fn rejects_zip_bombs() {
+        let dir = tmp("bomb");
+        // Una «portada» de 40 MB: el zip ocupa unos 40 KB.
+        let file = dir.join("bomba.zip");
+        bomb(&file, "covers/1.jpg", 40 * 1024 * 1024);
+        assert!(fs::metadata(&file).unwrap().len() < 1024 * 1024);
+        let err = inspect(&file).err().unwrap();
+        assert!(err.contains("demasiado"), "{err}");
+        let err = stage(&file, &dir.join(STAGING)).err().unwrap();
+        assert!(err.contains("demasiado"), "{err}");
+
+        // Muchas portadas pequeñas que juntas pasan del presupuesto del zip.
+        let file = dir.join("muchas.zip");
+        let mut z = zip::ZipWriter::new(File::create(&file).unwrap());
+        let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        z.start_file(storage::DB_FILE, opts).unwrap();
+        let mb = vec![0u8; 1024 * 1024];
+        for i in 0..20 {
+            z.start_file(format!("covers/{i}.jpg"), opts).unwrap();
+            for _ in 0..15 {
+                z.write_all(&mb).unwrap();
+            }
+        }
+        z.finish().unwrap();
+        // 20 × 15 MB = 300 MB > 256 MB (el mínimo), con un zip de menos de 1 MB.
+        assert!(inspect(&file).err().unwrap().contains("demasiado"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn copy_limited_does_not_trust_declared_sizes() {
+        let data = vec![7u8; 1000];
+        let mut budget = 10_000;
+        let mut out = Vec::new();
+        copy_limited(&mut &data[..], &mut out, 1000, &mut budget).unwrap();
+        assert_eq!((out.len(), budget), (1000, 9000));
+
+        let mut out = Vec::new();
+        assert!(copy_limited(&mut &data[..], &mut out, 999, &mut budget).is_err());
+        assert!(out.len() <= 1000, "no sigue copiando después del tope");
+
+        let mut small = 500;
+        assert!(copy_limited(&mut &data[..], &mut Vec::new(), 1000, &mut small).is_err());
+    }
+
+    #[test]
+    fn budget_grows_with_the_zip_but_has_limits() {
+        assert_eq!(budget(0), MIN_BUDGET);
+        assert_eq!(budget(100 * 1024 * 1024), 100 * 1024 * 1024 * MAX_RATIO);
+        assert_eq!(budget(u64::MAX), MAX_TOTAL_BYTES);
     }
 
     #[test]

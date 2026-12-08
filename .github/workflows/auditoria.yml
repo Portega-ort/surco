@@ -1,0 +1,43 @@
+# Busca vulnerabilidades conocidas en las dependencias de Rust (RustSec, con
+# cargo-deny) y de JavaScript (npm audit). Corre en cada pull request, en cada
+# push a main y además cada lunes, porque una vulnerabilidad puede publicarse
+# después de que el código ya esté mezclado. Si falla, GitHub te avisa por correo.
+# Las excepciones (con su motivo) están en src-tauri/deny.toml.
+name: Auditoría
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 8 * * 1" # lunes, 08:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auditoria-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Dependencias de Rust
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: src-tauri/Cargo.toml
+          command: check advisories
+
+  npm:
+    name: Dependencias de JavaScript
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm audit
+        run: npm audit --audit-level=moderate

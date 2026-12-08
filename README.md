@@ -1,6 +1,7 @@
 # Surco
 
 [![CI](https://github.com/Portega-ort/surco/actions/workflows/ci.yml/badge.svg)](https://github.com/Portega-ort/surco/actions/workflows/ci.yml)
+[![Auditoría](https://github.com/Portega-ort/surco/actions/workflows/auditoria.yml/badge.svg)](https://github.com/Portega-ort/surco/actions/workflows/auditoria.yml)
 
 Catálogo local de vinilos, CDs y cassettes con moods y un botón de "elígeme un disco".
 Tauri 2 + React 19 + Rust + SQLite. Sin cuentas, sin telemetría, sin servidor.
@@ -86,6 +87,24 @@ Nada se guarda en ninguna nube.
   de la app; no se descarga nada de Google Fonts ni de otro servicio.
 - Permisos de Tauri mínimos (`core:default` y cambiar el tema de la ventana): la
   ventana no puede leer archivos ni ejecutar comandos.
+
+## Seguridad
+
+- **Archivos de fuera.** Lo que Surco abre (respaldos, CSV, portadas) se trata como
+  no confiable:
+  - Respaldos: solo se extraen la base y las portadas con nombres conocidos (nada de
+    rutas que salgan de la carpeta) y hay topes de tamaño por archivo y en total,
+    proporcionales al `.zip`, para que un «zip bomba» no llene el disco. La base
+    extraída se verifica antes de reemplazar la tuya.
+  - CSV: como mucho 50 MB; las filas que no se entienden se saltan y se avisan.
+  - Portadas: solo por https, de hasta 8 MB, cortando la descarga en cuanto pasa.
+- **CSV exportado.** Las celdas que empiezan por `=`, `+`, `-` o `@` llevan un
+  apóstrofo delante, para que Excel, Numbers o LibreOffice no las ejecuten como
+  fórmula. Al reimportar el CSV en Surco se quita.
+- **Dependencias.** La [auditoría](.github/workflows/auditoria.yml) busca
+  vulnerabilidades conocidas con `cargo deny` (RustSec) y `npm audit` en cada pull
+  request y cada lunes. Las excepciones, con su motivo, están en
+  [`src-tauri/deny.toml`](src-tauri/deny.toml). Dependabot propone las actualizaciones.
 
 ## Estructura
 
