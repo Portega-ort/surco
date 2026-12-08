@@ -1,3 +1,4 @@
+mod activity;
 mod backup;
 mod commands;
 mod covers;
@@ -106,6 +107,13 @@ pub fn run() {
             csvio::import_csv,
             csvio::export_csv,
             csvio::choose_csv,
+            activity::log_play,
+            activity::undo_play,
+            activity::lend,
+            activity::return_loan,
+            activity::list_borrowers,
+            activity::stats,
+            activity::bulk_edit,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Surco");

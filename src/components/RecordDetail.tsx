@@ -6,6 +6,7 @@ import type { Format, Mood, RecordItem, Track } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
 import { gradeLabel, money, shortDate } from "../details";
 import { Cover } from "./Cover";
+import { LoanCard, PlaysCard } from "./ActivityCards";
 import { Sheet, ghostButton, primaryButton } from "./Sheet";
 
 const duration = (ms: number) => {
@@ -25,6 +26,8 @@ export function RecordDetail({
   onEdit,
   onDelete,
   onSetOwned,
+  onActivity,
+  onError,
   onClose,
 }: {
   record: RecordItem;
@@ -35,6 +38,9 @@ export function RecordDetail({
   onDelete: () => void;
   /** Mover entre "Lo quiero" y la colección. */
   onSetOwned: (owned: boolean) => Promise<void>;
+  /** Se anotó una escucha o cambió el préstamo: recargar las listas. */
+  onActivity: () => void;
+  onError: (e: unknown) => void;
   onClose: () => void;
 }) {
   const shape = format?.shape ?? "other";
@@ -137,6 +143,13 @@ export function RecordDetail({
             >
               ¡Ya lo tengo!
             </motion.button>
+          </section>
+        )}
+
+        {record.owned && (
+          <section className="grid gap-3 sm:grid-cols-2">
+            <PlaysCard record={record} onChanged={onActivity} onError={onError} />
+            <LoanCard record={record} onChanged={onActivity} onError={onError} />
           </section>
         )}
 

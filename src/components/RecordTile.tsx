@@ -25,14 +25,19 @@ export function RecordTile({
   showFormat,
   index,
   onOpen,
+  selected,
 }: {
   record: RecordItem;
   format: Format | undefined;
   /** En la pantalla principal se indica el formato de cada disco. */
   showFormat: boolean;
   index: number;
+  /** Abre la ficha o, al seleccionar, marca o desmarca el disco. */
   onOpen: () => void;
+  /** undefined = no se está seleccionando. */
+  selected?: boolean;
 }) {
+  const selecting = selected !== undefined;
   const shape: Shape = format?.shape ?? "other";
   const reduce = useReducedMotion();
   const [hover, setHover] = useState(false);
@@ -87,15 +92,38 @@ export function RecordTile({
         onPointerEnter={enter}
         onPointerLeave={leave}
         whileTap={{ scale: 0.97 }}
-        aria-label={`Abrir ${record.title}, de ${record.artist}`}
+        aria-label={selecting ? `Seleccionar ${record.title}, de ${record.artist}` : `Abrir ${record.title}, de ${record.artist}`}
+        aria-pressed={selecting ? selected : undefined}
         style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
         className="t-cover group relative block aspect-square w-full rounded-[5px] outline-none"
       >
         <Peek shape={shape} out={hover} />
 
-        <div className="t-cover relative h-full w-full overflow-hidden rounded-[5px] bg-neutral-900 shadow-[0_14px_30px_-12px_rgba(0,0,0,0.9)] ring-1 ring-white/10 transition-shadow duration-300 group-focus-visible:ring-2 group-focus-visible:ring-(--accent)">
+        <div
+          className={`t-cover relative h-full w-full overflow-hidden rounded-[5px] bg-neutral-900 shadow-[0_14px_30px_-12px_rgba(0,0,0,0.9)] transition-[box-shadow,opacity] duration-300 group-focus-visible:ring-2 group-focus-visible:ring-(--accent) ${
+            selected ? "ring-[3px] ring-(--accent)" : "ring-1 ring-white/10"
+          } ${selecting && !selected ? "opacity-60" : ""}`}
+        >
           <Cover file={record.coverFile} shape={shape} size="fill" />
           <Packaging shape={shape} />
+          {record.loanedTo && (
+            <span
+              title={`Prestado a ${record.loanedTo}`}
+              className="absolute right-1.5 top-1.5 max-w-[85%] truncate rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-semibold text-black shadow"
+            >
+              Prestado · {record.loanedTo}
+            </span>
+          )}
+          {selecting && (
+            <span
+              aria-hidden
+              className={`absolute left-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full border-2 text-xs font-bold shadow ${
+                selected ? "border-(--accent) bg-(--accent) text-on-accent" : "border-white/80 bg-black/40 text-transparent"
+              }`}
+            >
+              ✓
+            </span>
+          )}
 
           {/* Brillo del plástico que sigue al puntero */}
           <motion.div

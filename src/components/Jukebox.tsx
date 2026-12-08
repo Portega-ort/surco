@@ -8,6 +8,7 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
+import { preferFresh } from "../activity";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { api } from "../api";
 import { genreLabel, sectionTitle, shapeAccent } from "../formats";
@@ -44,8 +45,6 @@ const shuffle = <T,>(list: T[]): T[] => {
   }
   return a;
 };
-
-const randomFrom = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
 const typingTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(t.tagName));
@@ -119,7 +118,8 @@ export function Jukebox({
     (prev: Pick[], round: number): Pick[] => {
       if (!pool || pool.length === 0) return [];
       const keptIds = new Set(prev.filter((p) => p.locked).map((p) => p.record.id));
-      const fresh = shuffle(pool.filter((r) => !keptIds.has(r.id)));
+      // Barajado, pero primero lo que está en casa y no sonó hace poco.
+      const fresh = preferFresh(shuffle(pool.filter((r) => !keptIds.has(r.id))));
       const out: Pick[] = [];
       let k = 0;
       for (let i = 0; i < PICKS; i++) {
@@ -163,7 +163,7 @@ export function Jukebox({
       const fresh = free.filter((r) => r.id !== picks[i].record.id);
       const options = fresh.length > 0 ? fresh : free;
       if (options.length === 0) return;
-      const record = randomFrom(options);
+      const record = preferFresh(shuffle(options))[0];
       setPicks((prev) => prev.map((p, j) => (j === i ? { ...p, record, locked: false, key: p.key + 1 } : p)));
     },
     [pool, picks],

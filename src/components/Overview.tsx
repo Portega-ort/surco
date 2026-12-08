@@ -3,6 +3,7 @@ import { sectionTitle, shapeAccent } from "../formats";
 import type { Format, RecordItem } from "../types";
 import { Cover } from "./Cover";
 import { FormatGlyph } from "./FormatGlyph";
+import { ago, fromLocalDate, fromUtc } from "../activity";
 
 /** Resumen de la colección en una línea: discos, artistas y décadas. */
 export function collectionSummary(records: RecordItem[]) {
@@ -67,14 +68,82 @@ export function RecentShelf({
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
     .slice(0, 10);
   if (recent.length < 3) return null; // con tan pocos discos no aporta nada
+  return <Shelf title="Agregados recientemente" records={recent} byId={byId} onOpen={onOpen} />;
+}
 
+/** Lo que está prestado ahora, el que lleva más tiempo fuera primero. */
+export function LoanedShelf({
+  records,
+  byId,
+  onOpen,
+}: {
+  records: RecordItem[];
+  byId: Map<number, Format>;
+  onOpen: (r: RecordItem) => void;
+}) {
+  const out = records
+    .filter((r) => r.loanedTo)
+    .sort((a, b) => (a.loanedOn ?? "").localeCompare(b.loanedOn ?? ""));
+  if (out.length === 0) return null;
+  return (
+    <Shelf
+      title={`Prestados · ${out.length}`}
+      records={out}
+      byId={byId}
+      onOpen={onOpen}
+      caption={(r) => `${r.loanedTo}${r.loanedOn ? ` · ${ago(fromLocalDate(r.loanedOn))}` : ""}`}
+    />
+  );
+}
+
+/** Lo que lleva más tiempo sin sonar. Solo aparece si ya anotas escuchas. */
+export function ForgottenShelf({
+  records,
+  byId,
+  onOpen,
+}: {
+  records: RecordItem[];
+  byId: Map<number, Format>;
+  onOpen: (r: RecordItem) => void;
+}) {
+  if (!records.some((r) => r.playCount > 0)) return null;
+  const limit = Date.now() - 60 * 24 * 3600 * 1000;
+  const old = records
+    .filter((r) => !r.loanedTo && (r.lastPlayed === null || fromUtc(r.lastPlayed).getTime() < limit))
+    // Nunca anotados primero; luego, el que hace más que no suena.
+    .sort((a, b) => (a.lastPlayed ?? "").localeCompare(b.lastPlayed ?? "") || a.createdAt.localeCompare(b.createdAt))
+    .slice(0, 10);
+  if (old.length < 3) return null;
+  return (
+    <Shelf
+      title="Hace mucho que no suenan"
+      records={old}
+      byId={byId}
+      onOpen={onOpen}
+      caption={(r) => (r.lastPlayed ? ago(fromUtc(r.lastPlayed)) : "Sin anotar")}
+    />
+  );
+}
+
+function Shelf({
+  title,
+  records,
+  byId,
+  onOpen,
+  caption,
+}: {
+  title: string;
+  records: RecordItem[];
+  byId: Map<number, Format>;
+  onOpen: (r: RecordItem) => void;
+  /** Tercera línea bajo cada disco (por defecto, nada). */
+  caption?: (r: RecordItem) => string;
+}) {
   return (
     <section className="mt-7">
-      <h2 className="t-label mb-2.5 text-xs font-medium uppercase tracking-widest text-neutral-500">
-        Agregados recientemente
-      </h2>
+      <h2 className="t-label mb-2.5 text-xs font-medium uppercase tracking-widest text-neutral-500">{title}</h2>
       <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
-        {recent.map((r, i) => {
+        {records.map((r, i) => {
           const f = byId.get(r.formatId);
           return (
             <motion.button
@@ -93,6 +162,7 @@ export function RecentShelf({
               </div>
               <p className="mt-1.5 truncate text-xs font-medium">{r.title}</p>
               <p className="truncate text-[11px] text-neutral-500">{r.artist}</p>
+              {caption && <p className="truncate text-[11px] text-(--accent-ink)">{caption(r)}</p>}
             </motion.button>
           );
         })}

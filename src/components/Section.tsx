@@ -12,7 +12,9 @@ import { RecordTile } from "./RecordTile";
 import { RecordDetail } from "./RecordDetail";
 import { RecordSheet } from "./RecordSheet";
 import { ConfirmSheet } from "./Sheet";
-import { FormatCards, RecentShelf, collectionSummary } from "./Overview";
+import { FormatCards, ForgottenShelf, LoanedShelf, RecentShelf, collectionSummary } from "./Overview";
+import { BulkSheet } from "./BulkSheet";
+import { fold } from "../activity";
 
 type Sort = "artist" | "recent" | "year" | "title";
 const SORTS: { value: Sort; label: string }[] = [
@@ -22,8 +24,6 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "title", label: "Título" },
 ];
 
-/** Sin acentos ni mayúsculas, para que "bjork" encuentre "Björk". */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 const byText = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +45,8 @@ export function Section({
   onNavigate,
   onError,
   wishlist = false,
+  focusId = null,
+  onFocused,
 }: {
   format: Format | null;
   formats: Format[];
@@ -58,6 +60,9 @@ export function Section({
   /** La lista de deseos ("Lo quiero") en vez de la colección. */
   wishlist?: boolean;
   onError: (e: unknown) => void;
+  /** Abrir la ficha de este disco en cuanto esté en la lista (desde el buscador). */
+  focusId?: number | null;
+  onFocused?: () => void;
 }) {
   const formatId = format?.id ?? null;
   const [moodFilter, setMoodFilter] = useState<number | null>(null);
@@ -74,6 +79,11 @@ export function Section({
   const [fromJukebox, setFromJukebox] = useState<RecordItem | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("artist");
+  // Selección de varios discos: null = no se está seleccionando.
+  const [selected, setSelected] = useState<Set<number> | null>(null);
+  const [bulk, setBulk] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<number | null>(null);
   const byId = useMemo(() => new Map(formats.map((f) => [f.id, f])), [formats]);
 
   const filter = { moodId: moodFilter, formatId, genreId: genreFilter, wishlist };
@@ -107,6 +117,46 @@ export function Section({
       alive = false;
     };
   }, [formatId, refreshKey, onError, wishlist]);
+
+  // Desde el buscador: quitar filtros para que el disco aparezca, y abrirlo al cargar.
+  useEffect(() => {
+    if (focusId === null) return;
+    setPendingFocus(focusId);
+    setMoodFilter(null);
+    setGenreFilter(null);
+    setQuery("");
+    setSelected(null);
+    onFocused?.();
+  }, [focusId, onFocused]);
+
+  useEffect(() => {
+    if (pendingFocus !== null && records?.some((r) => r.id === pendingFocus)) {
+      setOpenId(pendingFocus);
+      setPendingFocus(null);
+    }
+  }, [records, pendingFocus]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  // Esc sale de la selección.
+  useEffect(() => {
+    if (!selected || bulk) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelected(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, bulk]);
+
+  const toggleSelected = (id: number) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const pick = async () => {
     setPicked(null);
@@ -166,7 +216,11 @@ export function Section({
     if (!records) return null;
     const q = fold(query.trim());
     const list = q
-      ? records.filter((r) => fold(`${r.title} ${r.artist} ${r.year ?? ""}`).includes(q))
+      ? records.filter((r) =>
+          fold(
+            [r.title, r.artist, r.year, r.label, r.catalogNumber, r.location, r.loanedTo].filter(Boolean).join(" "),
+          ).includes(q),
+        )
       : [...records];
     if (sort === "recent") list.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
     else if (sort === "year") list.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || byText(a.artist, b.artist));
@@ -329,8 +383,26 @@ export function Section({
       </AnimatePresence>
 
       {isHome && !filtering && records && (
-        <RecentShelf records={records} byId={byId} onOpen={(r) => setOpenId(r.id)} />
+        <>
+          <LoanedShelf records={records} byId={byId} onOpen={(r) => setOpenId(r.id)} />
+          <ForgottenShelf records={records} byId={byId} onOpen={(r) => setOpenId(r.id)} />
+          <RecentShelf records={records} byId={byId} onOpen={(r) => setOpenId(r.id)} />
+        </>
       )}
+
+      <AnimatePresence>
+        {notice && (
+          <motion.p
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            role="status"
+            className="mt-5 rounded-lg border border-(--accent)/40 bg-(--accent)/10 px-3 py-2 text-sm text-(--accent-ink)"
+          >
+            {notice}
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       {records !== null && records.length > 0 && (
         <div className="mt-7 flex flex-wrap items-center gap-2">
@@ -347,7 +419,7 @@ export function Section({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar disco o artista"
+              placeholder="Buscar disco, artista, sello…"
               aria-label="Buscar"
               className="t-input w-full rounded-lg border border-neutral-800 bg-neutral-900 py-1.5 pl-8 pr-3 text-sm outline-none placeholder:text-neutral-600 focus:border-(--accent)/60"
             />
@@ -364,6 +436,15 @@ export function Section({
               </option>
             ))}
           </select>
+          <button
+            onClick={() => setSelected((s) => (s ? null : new Set()))}
+            aria-pressed={selected !== null}
+            className={`t-input rounded-lg border px-2.5 py-1.5 text-sm ${
+              selected ? "border-(--accent) text-(--accent-ink)" : "border-neutral-800 text-neutral-300 hover:border-neutral-600"
+            }`}
+          >
+            {selected ? "Listo" : "Seleccionar"}
+          </button>
         </div>
       )}
 
@@ -399,7 +480,8 @@ export function Section({
                 format={byId.get(r.formatId)}
                 showFormat={format === null}
                 index={i}
-                onOpen={() => setOpenId(r.id)}
+                selected={selected ? selected.has(r.id) : undefined}
+                onOpen={() => (selected ? toggleSelected(r.id) : setOpenId(r.id))}
               />
             ))}
           </AnimatePresence>
@@ -445,7 +527,25 @@ export function Section({
                 onError(e);
               }
             }}
+            onActivity={() => void onChanged()}
+            onError={onError}
             onClose={() => setOpenId(null)}
+          />
+        )}
+        {bulk && selected && selected.size > 0 && (
+          <BulkSheet
+            key="bulk"
+            ids={[...selected]}
+            formats={formats}
+            moods={moods}
+            wishlist={wishlist}
+            onClose={() => setBulk(false)}
+            onDone={async (message) => {
+              setBulk(false);
+              setSelected(null);
+              setNotice(message);
+              await onChanged();
+            }}
           />
         )}
         {editing && (
@@ -472,6 +572,47 @@ export function Section({
             onConfirm={() => remove(toDelete)}
             onClose={() => setToDelete(null)}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Barra de la selección: fija abajo, encima de las pestañas del móvil. */}
+      <AnimatePresence>
+        {selected && (
+          <motion.div
+            initial={{ y: 80, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 80, opacity: 0 }}
+            transition={{ type: "spring", damping: 26, stiffness: 300 }}
+            className="t-surface fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-950/95 p-2.5 pl-4 shadow-2xl backdrop-blur md:bottom-6 md:left-[calc(14rem+0.75rem)]"
+          >
+            <p className="flex-1 truncate text-sm">
+              {selected.size === 0 ? "Toca discos para elegirlos" : `${selected.size} ${selected.size === 1 ? "disco" : "discos"}`}
+            </p>
+            <button
+              onClick={() =>
+                setSelected(
+                  shown && selected.size < shown.length ? new Set(shown.map((r) => r.id)) : new Set(),
+                )
+              }
+              className="rounded-lg px-2.5 py-2 text-sm text-neutral-400 hover:text-fg"
+            >
+              {shown && selected.size < shown.length ? "Todos" : "Ninguno"}
+            </button>
+            <button
+              onClick={() => setBulk(true)}
+              disabled={selected.size === 0}
+              className="t-btn rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-40"
+            >
+              Editar…
+            </button>
+            <button
+              onClick={() => setSelected(null)}
+              aria-label="Terminar selección"
+              className="rounded-lg px-2.5 py-2 text-sm text-neutral-500 hover:text-fg"
+            >
+              ✕
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

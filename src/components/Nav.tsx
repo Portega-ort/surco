@@ -1,18 +1,21 @@
 import { motion } from "motion/react";
 import { sectionTitle, shapeAccent } from "../formats";
 import type { Format } from "../types";
-import { FormatGlyph, HomeGlyph, WishGlyph } from "./FormatGlyph";
+import { FormatGlyph, HomeGlyph, StatsGlyph, WishGlyph } from "./FormatGlyph";
+import { shortcutLabel } from "./SearchPalette";
 import { Avatar } from "./Profile";
 import { ThemeToggle } from "./ThemeToggle";
 import type { Profile } from "../types";
 
-export type View = "home" | "settings" | "wishlist" | number;
+export type View = "home" | "settings" | "wishlist" | "stats" | number;
 
 interface NavProps {
   formats: Format[];
   view: View;
   onNavigate: (v: View) => void;
   onAddFormat: () => void;
+  /** Abre el buscador de toda la colección. */
+  onSearch: () => void;
   profile: Profile | null;
 }
 
@@ -38,13 +41,28 @@ const items = (formats: Format[]) => [
     accent: shapeAccent("wish"),
     icon: (size: number) => <WishGlyph size={size} />,
   },
+  {
+    view: "stats" as View,
+    label: "Estadísticas",
+    count: null as number | null,
+    accent: shapeAccent("home"),
+    icon: (size: number) => <StatsGlyph size={size} />,
+  },
 ];
 
 /** Escritorio y tablet: barra lateral. */
-export function Sidebar({ formats, view, onNavigate, onAddFormat, profile }: NavProps) {
+export function Sidebar({ formats, view, onNavigate, onAddFormat, onSearch, profile }: NavProps) {
   return (
     <nav className="t-sidebar hidden w-56 shrink-0 flex-col gap-1 border-r border-neutral-900 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:flex">
       <p className="t-brand px-3 pb-3 pt-1 text-lg font-semibold tracking-tight">Surco</p>
+      <button
+        onClick={onSearch}
+        className="t-input mb-2 flex items-center gap-2 rounded-lg border border-neutral-800 px-3 py-1.5 text-left text-sm text-neutral-500 hover:border-neutral-600 hover:text-neutral-300"
+      >
+        <span aria-hidden>⌕</span>
+        <span className="flex-1">Buscar</span>
+        <kbd className="font-sans text-[11px] text-neutral-600">{shortcutLabel()}</kbd>
+      </button>
       {items(formats).map((it) => {
         const active = it.view === view;
         return (
@@ -66,7 +84,9 @@ export function Sidebar({ formats, view, onNavigate, onAddFormat, profile }: Nav
             )}
             <span className="relative">{it.icon(22)}</span>
             <span className="relative flex-1 truncate">{it.label}</span>
-            <span className="t-muted relative font-sans text-xs tabular-nums text-neutral-500">{it.count}</span>
+            {it.count !== null && (
+              <span className="t-muted relative font-sans text-xs tabular-nums text-neutral-500">{it.count}</span>
+            )}
           </button>
         );
       })}
@@ -103,7 +123,7 @@ export function Sidebar({ formats, view, onNavigate, onAddFormat, profile }: Nav
 }
 
 /** Móvil: pestañas abajo, con scroll horizontal si hay muchos formatos. */
-export function BottomBar({ formats, view, onNavigate, onAddFormat, profile }: NavProps) {
+export function BottomBar({ formats, view, onNavigate, onAddFormat, onSearch, profile }: NavProps) {
   return (
     <nav className="t-bottombar fixed inset-x-0 bottom-0 z-40 border-t border-neutral-900 bg-neutral-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       <div className="no-scrollbar flex overflow-x-auto px-1">
@@ -130,6 +150,15 @@ export function BottomBar({ formats, view, onNavigate, onAddFormat, profile }: N
             </button>
           );
         })}
+        <button
+          onClick={onSearch}
+          className="flex min-w-[4.5rem] flex-col items-center gap-1 px-2 py-2 text-[11px] text-neutral-500"
+        >
+          <span aria-hidden className="grid h-[26px] w-[26px] place-items-center rounded-full border border-neutral-700 text-base">
+            ⌕
+          </span>
+          Buscar
+        </button>
         <button
           onClick={onAddFormat}
           aria-label="Formato personalizado"

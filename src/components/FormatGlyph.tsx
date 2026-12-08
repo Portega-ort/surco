@@ -117,3 +117,16 @@ export function WishGlyph({ size = 24 }: { size?: number }) {
     </svg>
   );
 }
+
+/** Estadísticas: barras dentro del mismo disco que el resto de iconos. */
+export function StatsGlyph({ size = 24 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 48 48" style={{ width: size, height: size }} aria-hidden>
+      <circle cx="24" cy="24" r="21" fill="#121212" style={{ stroke: "var(--c-home)" }} strokeWidth="1.5" />
+      <circle cx="24" cy="24" r="15" fill="none" stroke="#242424" />
+      <rect x="14.5" y="24" width="4.5" height="9" rx="1" style={{ fill: "var(--c-home)" }} opacity="0.6" />
+      <rect x="21.75" y="15" width="4.5" height="18" rx="1" style={{ fill: "var(--c-home)" }} />
+      <rect x="29" y="19.5" width="4.5" height="13.5" rx="1" style={{ fill: "var(--c-home)" }} opacity="0.8" />
+    </svg>
+  );
+}

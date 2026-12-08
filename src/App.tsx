@@ -10,9 +10,11 @@ import { Settings } from "./components/Settings";
 import { useTheme } from "./theme";
 import { BottomBar, Sidebar, type View } from "./components/Nav";
 import { Section } from "./components/Section";
+import { Stats } from "./components/Stats";
+import { SearchPalette, isSearchShortcut } from "./components/SearchPalette";
 import { ConfirmSheet, PromptSheet } from "./components/Sheet";
 import { shapeAccent } from "./formats";
-import type { Format, Mood, Profile } from "./types";
+import type { Format, Mood, Profile, RecordItem } from "./types";
 
 type Dialog =
   | { kind: "addRecord" }
@@ -33,6 +35,21 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   // La bienvenida sale una sola vez: si se salta, no vuelve a molestar.
   const [welcome, setWelcome] = useState(false);
+  const [searching, setSearching] = useState(false);
+  // Disco elegido en el buscador: la sección lo abre en cuanto lo tiene cargado.
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const clearFocus = useCallback(() => setFocusId(null), []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isSearchShortcut(e)) {
+        e.preventDefault();
+        setSearching((s) => !s);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const { name: themeName } = useTheme();
   const onError = useCallback((e: unknown) => setError(String(e)), []);
@@ -85,7 +102,20 @@ export default function App() {
     document.getElementById("main")?.scrollTo({ top: 0 });
   };
 
-  const nav = { formats, view, profile, onNavigate: navigate, onAddFormat: () => setDialog({ kind: "addFormat" }) };
+  const openFromSearch = (r: RecordItem) => {
+    setSearching(false);
+    navigate(r.owned ? r.formatId : "wishlist");
+    setFocusId(r.id);
+  };
+
+  const nav = {
+    formats,
+    view,
+    profile,
+    onNavigate: navigate,
+    onAddFormat: () => setDialog({ kind: "addFormat" }),
+    onSearch: () => setSearching(true),
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -124,9 +154,12 @@ export default function App() {
                   onError={onError}
                 />
               )}
+              {view === "stats" && <Stats refreshKey={refreshKey} onError={onError} />}
               {view === "wishlist" && (
                 <Section
                   wishlist
+                  focusId={focusId}
+                  onFocused={clearFocus}
                   format={null}
                   formats={formats}
                   moods={moods}
@@ -141,6 +174,8 @@ export default function App() {
               )}
               {(view === "home" || current) && (
                 <Section
+                  focusId={focusId}
+                  onFocused={clearFocus}
                   format={current}
                   formats={formats}
                   moods={moods}
@@ -160,6 +195,15 @@ export default function App() {
         <BottomBar {...nav} />
 
         <AnimatePresence>
+          {searching && (
+            <SearchPalette
+              key="search"
+              formats={formats}
+              onPick={openFromSearch}
+              onClose={() => setSearching(false)}
+              onError={onError}
+            />
+          )}
           {welcome && (
             <WelcomeSheet
               key="welcome"
