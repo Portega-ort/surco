@@ -1,5 +1,7 @@
 node_modules
 dist
 src-tauri/target
-src-tauri/gen
+# Proyectos nativos generados por Tauri: iOS se regenera; Android se guarda porque lleva ajustes propios.
+src-tauri/gen/*
+!src-tauri/gen/android
 .DS_Store
