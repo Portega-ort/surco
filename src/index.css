@@ -81,6 +81,16 @@ body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.25s ease;
+  /* La app solo se desplaza en vertical: nada puede ensancharla ni hacer zoom. */
+  overflow-x: hidden;
+  touch-action: manipulation;
+}
+
+/* iOS: mantener pulsada una imagen la "levanta" para arrastrarla. Aquí las portadas no se arrastran. */
+img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 /* Barra de pestañas con scroll horizontal sin barra visible. */

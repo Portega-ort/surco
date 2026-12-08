@@ -129,7 +129,7 @@ export default function App() {
 
         <main
           id="main"
-          className="flex-1 overflow-y-auto pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"
+          className="flex-1 overflow-x-hidden overflow-y-auto pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"
         >
           {error && (
             <p className="mx-4 mt-4 rounded-lg border border-red-900 bg-red-950 p-3 text-sm text-red-200 light:border-red-200 light:bg-red-50 light:text-red-800 sm:mx-6">

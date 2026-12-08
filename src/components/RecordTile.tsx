@@ -67,6 +67,7 @@ export function RecordTile({
     const p = { timer: 0, x: e.clientX, y: e.clientY, fired: false };
     p.timer = window.setTimeout(() => {
       p.fired = true;
+      leave(); // sin inclinación ni disco asomando a medias al entrar en la selección
       navigator.vibrate?.(12);
       onLongPress();
     }, 450);
@@ -121,13 +122,13 @@ export function RecordTile({
         onPointerMove={move}
         onPointerEnter={enter}
         onPointerLeave={leave}
-        whileTap={{ scale: 0.97 }}
+        whileTap={selecting ? undefined : { scale: 0.97 }}
         aria-label={selecting ? `Seleccionar ${record.title}, de ${record.artist}` : `Abrir ${record.title}, de ${record.artist}`}
         aria-pressed={selecting ? selected : undefined}
         style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
         className="t-cover group relative block aspect-square w-full touch-manipulation select-none rounded-[5px] outline-none [-webkit-touch-callout:none]"
       >
-        <Peek shape={shape} out={hover} />
+        <Peek shape={shape} out={hover && !selecting} />
 
         <div
           className={`t-cover relative h-full w-full overflow-hidden rounded-[5px] bg-neutral-900 shadow-[0_14px_30px_-12px_rgba(0,0,0,0.9)] transition-[box-shadow,opacity] duration-300 group-focus-visible:ring-2 group-focus-visible:ring-(--accent) ${
