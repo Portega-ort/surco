@@ -6,7 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
 let mobile: Promise<boolean> | null = null;
 
 /** En móvil se usa el escáner nativo; en escritorio, la webcam dentro de la app. */
-export const isMobile = () => (mobile ??= invoke<boolean>("is_mobile").catch(() => false));
+export const isMobile = () =>
+  (mobile ??= __MOBILE__ ? Promise.resolve(true) : invoke<boolean>("is_mobile").catch(() => false));
 
 /**
  * Escáner nativo de iOS/Android (plugin oficial de Tauri). Abre la cámara a
