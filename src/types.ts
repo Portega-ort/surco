@@ -55,6 +55,13 @@ export interface RecordItem extends RecordDetails {
   createdAt: string;
   /** false = está en "Lo quiero" (lista de deseos), aún no en la colección. */
   owned: boolean;
+  /** Veces que se anotó «Lo puse hoy». */
+  playCount: number;
+  /** UTC, "AAAA-MM-DD HH:MM:SS". */
+  lastPlayed: string | null;
+  /** A quién está prestado ahora, y desde cuándo ("AAAA-MM-DD"). */
+  loanedTo: string | null;
+  loanedOn: string | null;
   moodIds: number[];
   /** En minúsculas, como los da MusicBrainz. */
   genres: string[];
@@ -161,3 +168,49 @@ export interface Exported {
   path: string;
   records: number;
 }
+
+export interface PlayInfo {
+  playCount: number;
+  lastPlayed: string | null;
+}
+
+export interface Count {
+  label: string;
+  count: number;
+}
+
+export interface Money {
+  currency: string | null;
+  total: number;
+  count: number;
+}
+
+export interface Stats {
+  records: number;
+  artists: number;
+  wishlist: number;
+  plays: number;
+  playsThisMonth: number;
+  neverPlayed: number;
+  loaned: number;
+  byFormat: (Count & { shape: Shape })[];
+  /** label = "1970", "1980"… */
+  byDecade: Count[];
+  topGenres: Count[];
+  topArtists: Count[];
+  mostPlayed: { id: number; title: string; artist: string; shape: Shape; count: number }[];
+  /** label = "AAAA-MM"; solo los meses con escuchas. */
+  playsByMonth: Count[];
+  topBorrowers: Count[];
+  spent: Money[];
+  wishlistCost: Money[];
+}
+
+/** Un cambio para varios discos a la vez. */
+export type BulkAction =
+  | { kind: "addMood"; moodId: number }
+  | { kind: "removeMood"; moodId: number }
+  | { kind: "setLocation"; location: string | null }
+  | { kind: "setFormat"; formatId: number }
+  | { kind: "setOwned"; owned: boolean }
+  | { kind: "delete" };

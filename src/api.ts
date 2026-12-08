@@ -14,6 +14,9 @@ import type {
   Track,
   Exported,
   ImportPreview,
+  BulkAction,
+  PlayInfo,
+  Stats,
 } from "./types";
 
 export interface Filter {
@@ -118,4 +121,18 @@ export const api = {
     invoke<number>("import_csv", { path, destination }),
   /** Pregunta dónde guardar; null si se cancela. */
   exportCsv: () => invoke<Exported | null>("export_csv"),
+
+  // ---------- Escuchas y préstamos ----------
+  /** «Lo puse hoy». */
+  logPlay: (recordId: number) => invoke<PlayInfo>("log_play", { recordId }),
+  /** Deshace la última escucha anotada. */
+  undoPlay: (recordId: number) => invoke<PlayInfo>("undo_play", { recordId }),
+  lend: (recordId: number, person: string) => invoke<void>("lend", { recordId, person }),
+  returnLoan: (recordId: number) => invoke<void>("return_loan", { recordId }),
+  /** Personas a las que ya prestaste algo, para sugerirlas. */
+  listBorrowers: () => invoke<string[]>("list_borrowers"),
+
+  stats: () => invoke<Stats>("stats"),
+  /** Todo o nada; devuelve cuántos discos cambiaron. */
+  bulkEdit: (ids: number[], action: BulkAction) => invoke<number>("bulk_edit", { ids, action }),
 };

@@ -34,6 +34,7 @@ pub async fn init(path: PathBuf) -> Result<SqlitePool, sqlx::Error> {
         .execute(&pool)
         .await?;
     ensure_record_columns(&pool).await?;
+    crate::activity::ensure_tables(&pool).await?;
     Ok(pool)
 }
 

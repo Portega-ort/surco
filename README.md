@@ -6,6 +6,24 @@
 Catálogo local de vinilos, CDs y cassettes con moods y un botón de "elígeme un disco".
 Tauri 2 + React 19 + Rust + SQLite. Sin cuentas, sin telemetría, sin servidor.
 
+## Uso diario
+
+- **Escuchas.** En la ficha de un disco, «Lo puse hoy» anota que lo escuchaste (con
+  «Deshacer» por si fue sin querer). «Elígeme un disco» y la rockola dan preferencia a
+  lo que está en casa y no sonó en las últimas dos semanas, y en Inicio aparece «Hace
+  mucho que no suenan».
+- **Préstamos.** «Prestar…» en la ficha guarda a quién y desde cuándo; la portada lleva
+  la etiqueta «Prestado» e Inicio muestra todo lo que tienes fuera. Se guarda el
+  historial, así Surco te sugiere los nombres de siempre.
+- **Estadísticas.** Discos por formato, década y género, artistas con más discos, lo
+  que más suena, escuchas por mes, a quién le prestas más y cuánto llevas gastado (y lo
+  que costaría «Lo quiero»), cada moneda por separado.
+- **Seleccionar.** En cualquier sección, «Seleccionar» permite marcar varios discos y
+  cambiarles a la vez el mood, la ubicación, el formato o la lista, o quitarlos.
+- **Buscar (⌘K o Ctrl+K).** Busca en toda la colección y en «Lo quiero» por título,
+  artista, año, sello, nº de catálogo, código de barras, ubicación, géneros o a quién
+  está prestado, y abre la ficha.
+
 ## Requisitos en Mac
 
 ```bash
@@ -116,6 +134,7 @@ src-tauri/src/
   commands.rs           comandos que llama el frontend
   musicbrainz.rs        búsqueda por código de barras o texto, géneros y tracklist
   details.rs            datos de coleccionista (sello, estado, compra, ubicación)
+  activity.rs           escuchas, préstamos, estadísticas y cambios a varios discos
   csvio.rs              importar (Surco o Discogs) y exportar CSV
   backup.rs             respaldos .zip
   covers.rs             descarga de portadas y protocolo cover://

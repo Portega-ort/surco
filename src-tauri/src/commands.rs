@@ -52,6 +52,10 @@ struct RecordRow {
     #[sqlx(flatten)]
     details: Details,
     owned: bool,
+    play_count: i64,
+    last_played: Option<String>,
+    loaned_to: Option<String>,
+    loaned_on: Option<String>,
     mood_ids: Option<String>,
     genres: Option<String>,
 }
@@ -76,6 +80,13 @@ pub struct Record {
     details: Details,
     /// false = en la lista de deseos ("Lo quiero"), no en la colección.
     owned: bool,
+    /// Veces que se anotó «Lo puse hoy».
+    play_count: i64,
+    /// UTC, "AAAA-MM-DD HH:MM:SS".
+    last_played: Option<String>,
+    /// A quién está prestado ahora, y desde cuándo ("AAAA-MM-DD", hora local).
+    loaned_to: Option<String>,
+    loaned_on: Option<String>,
     mood_ids: Vec<i64>,
     genres: Vec<String>,
 }
@@ -100,6 +111,10 @@ impl From<RecordRow> for Record {
             created_at: r.created_at,
             details: r.details,
             owned: r.owned,
+            play_count: r.play_count,
+            last_played: r.last_played,
+            loaned_to: r.loaned_to,
+            loaned_on: r.loaned_on,
             mood_ids,
             genres: r
                 .genres
@@ -153,13 +168,21 @@ struct Filter {
 
 async fn fetch(pool: &SqlitePool, f: Filter, random: bool) -> Result<Vec<Record>, sqlx::Error> {
     // `order` es una cadena fija del programa, nunca viene del usuario.
+    // Al azar, primero lo que está en casa y no sonó en los últimos días;
+    // si no queda nada así, cualquiera.
     let order = if random {
-        "RANDOM() LIMIT 1"
+        "loaned_to IS NOT NULL,
+         COALESCE(last_played > datetime('now', '-14 days'), 0),
+         RANDOM() LIMIT 1"
     } else {
         "r.artist COLLATE NOCASE, r.year, r.title COLLATE NOCASE"
     };
     let sql = format!(
         "SELECT r.id, r.title, r.artist, r.year, r.format_id, r.barcode, r.mbid, r.cover_url, r.cover_file, r.notes, r.created_at, {cols}, r.owned,
+                (SELECT count(*) FROM plays WHERE record_id = r.id) AS play_count,
+                (SELECT max(played_at) FROM plays WHERE record_id = r.id) AS last_played,
+                (SELECT person FROM loans WHERE record_id = r.id AND returned_on IS NULL) AS loaned_to,
+                (SELECT lent_on FROM loans WHERE record_id = r.id AND returned_on IS NULL) AS loaned_on,
                 (SELECT group_concat(mood_id) FROM record_moods WHERE record_id = r.id) AS mood_ids,
                 (SELECT group_concat(g.name, char(31)) FROM record_genres rg
                    JOIN genres g ON g.id = rg.genre_id WHERE rg.record_id = r.id) AS genres
@@ -378,17 +401,9 @@ pub async fn delete_record(state: State<'_, AppState>, id: i64) -> CmdResult<()>
 /// si no tenía fecha de compra, se pone la de hoy.
 #[tauri::command]
 pub async fn set_owned(state: State<'_, AppState>, id: i64, owned: bool) -> CmdResult<()> {
-    sqlx::query(
-        "UPDATE records SET owned = ?2,
-                purchase_date = CASE WHEN ?2 = 1 AND purchase_date IS NULL
-                                     THEN date('now', 'localtime') ELSE purchase_date END
-         WHERE id = ?1",
-    )
-    .bind(id)
-    .bind(owned)
-    .execute(&state.pool)
-    .await
-    .map_err(err)?;
+    // Lo mismo que con varios discos (también cierra el préstamo al pasar a «Lo quiero»).
+    let action = crate::activity::BulkAction::SetOwned { owned };
+    crate::activity::apply(&state.pool, &state.covers_dir, &[id], &action).await?;
     Ok(())
 }
 
@@ -718,6 +733,48 @@ pub async fn restore_cover(state: State<'_, AppState>, record_id: i64) -> CmdRes
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pick_prefers_records_at_home_and_not_just_played() {
+        tauri::async_runtime::block_on(async {
+            let dir = std::env::temp_dir().join(format!("surco-pick-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let pool = crate::db::init(dir.join("surco.db")).await.unwrap();
+            for t in ["Prestado", "Recién oído", "Olvidado"] {
+                sqlx::query("INSERT INTO records (title, artist, format_id) VALUES (?1, 'X', 1)")
+                    .bind(t)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+            }
+            sqlx::query("INSERT INTO loans (record_id, person, lent_on) VALUES (1, 'Ana', '2026-01-01')")
+                .execute(&pool)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO plays (record_id) VALUES (2)").execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO plays (record_id, played_at) VALUES (3, '2020-01-01 10:00:00')")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let all = Filter { mood_id: None, format_id: None, genre_id: None, owned: true };
+            for _ in 0..20 {
+                let r = fetch(&pool, all, true).await.unwrap();
+                assert_eq!(r[0].title, "Olvidado");
+            }
+            let list = fetch(&pool, all, false).await.unwrap();
+            let loaned = list.iter().find(|r| r.title == "Prestado").unwrap();
+            assert_eq!(loaned.loaned_to.as_deref(), Some("Ana"));
+            let heard = list.iter().find(|r| r.title == "Olvidado").unwrap();
+            assert_eq!((heard.play_count, heard.last_played.as_deref()), (1, Some("2020-01-01 10:00:00")));
+
+            // Si solo queda lo prestado, también vale.
+            sqlx::query("DELETE FROM records WHERE id IN (2, 3)").execute(&pool).await.unwrap();
+            assert_eq!(fetch(&pool, all, true).await.unwrap()[0].title, "Prestado");
+            pool.close().await;
+            let _ = std::fs::remove_dir_all(dir);
+        });
+    }
 
     #[test]
     fn wishlist_is_kept_apart_and_details_roundtrip() {
