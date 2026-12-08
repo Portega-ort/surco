@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { THEMES, useTheme } from "../theme";
-import type { BackupInfo, BackupStatus, ImportPreview, Profile, StorageInfo } from "../types";
+import type { BackupInfo, BackupStatus, ImportPreview, Mood, Profile, StorageInfo } from "../types";
+import { MoodManager } from "./MoodManager";
 import { Avatar, ProfileFields } from "./Profile";
 import { Sheet, ghostButton, primaryButton } from "./Sheet";
 import { ThemePicker, ThemeToggle } from "./ThemeToggle";
@@ -33,12 +34,14 @@ export function Settings({
   profile,
   onProfileSaved,
   onRecordsChanged,
+  moods,
   onError,
 }: {
   profile: Profile | null;
   onProfileSaved: (p: Profile) => void;
   /** Tras importar: recarga contadores y descarga las portadas pendientes. */
-  onRecordsChanged: () => void;
+  onRecordsChanged: () => Promise<void>;
+  moods: Mood[];
   onError: (e: unknown) => void;
 }) {
   const { name: themeName } = useTheme();
@@ -268,6 +271,10 @@ export function Settings({
             <ThemeToggle layoutId="theme-toggle-settings" />
           </div>
         </div>
+      </Block>
+
+      <Block title="Moods" delay={0.075}>
+        <MoodManager moods={moods} onChanged={onRecordsChanged} />
       </Block>
 
       <Block title="Almacenamiento" delay={0.1}>

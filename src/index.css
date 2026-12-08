@@ -259,3 +259,48 @@ body {
 /* Portadas a duotono en las repisas; recuperan el color al pasar encima. */
 [data-theme="jazz"] .t-duotone { filter: grayscale(1) contrast(1.15); transition: filter 0.3s; }
 [data-theme="jazz"] .group:hover .t-duotone { filter: none; }
+
+/* ---------- Escáner nativo (iOS/Android) ----------
+   La cámara va detrás de la página: mientras se escanea, la app se oculta y el
+   fondo se vuelve transparente; solo queda el visor (ver scanner.ts). */
+html.native-scanning,
+html.native-scanning body {
+  background: transparent !important;
+}
+html.native-scanning #root {
+  visibility: hidden;
+}
+.native-viewfinder {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: env(safe-area-inset-top) 1.5rem env(safe-area-inset-bottom);
+  color: #fff;
+  font: 500 0.95rem/1.4 system-ui, sans-serif;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+.native-viewfinder-frame {
+  width: min(80vw, 22rem);
+  aspect-ratio: 2 / 1;
+  border: 3px solid #fff;
+  border-radius: 1rem;
+  /* Oscurece todo menos el recuadro. */
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+}
+.native-viewfinder p,
+.native-viewfinder button {
+  position: relative;
+}
+.native-viewfinder button {
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.6);
+  border: 1px solid rgb(255 255 255 / 0.6);
+  color: #fff;
+  padding: 0.7rem 2rem;
+  font: inherit;
+}

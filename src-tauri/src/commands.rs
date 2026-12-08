@@ -149,9 +149,24 @@ fn yes() -> bool {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
 pub struct Mood {
     id: i64,
     name: String,
+    /// Discos con este mood (colección y «Lo quiero»).
+    record_count: i64,
+}
+
+const MOOD_SELECT: &str = "SELECT m.id, m.name,
+        (SELECT count(*) FROM record_moods WHERE mood_id = m.id) AS record_count
+     FROM moods m";
+
+fn mood_name(name: &str) -> CmdResult<String> {
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() || name.chars().count() > 40 {
+        return Err("El nombre del mood debe tener entre 1 y 40 caracteres".into());
+    }
+    Ok(name)
 }
 
 // ---------- Consultas ----------
@@ -409,7 +424,8 @@ pub async fn set_owned(state: State<'_, AppState>, id: i64, owned: bool) -> CmdR
 
 #[tauri::command]
 pub async fn list_moods(state: State<'_, AppState>) -> CmdResult<Vec<Mood>> {
-    sqlx::query_as::<_, Mood>("SELECT id, name FROM moods ORDER BY name COLLATE NOCASE")
+    // Solo constantes del programa.
+    sqlx::query_as::<_, Mood>(AssertSqlSafe(format!("{MOOD_SELECT} ORDER BY m.name COLLATE NOCASE")))
         .fetch_all(&state.pool)
         .await
         .map_err(err)
@@ -417,20 +433,47 @@ pub async fn list_moods(state: State<'_, AppState>) -> CmdResult<Vec<Mood>> {
 
 #[tauri::command]
 pub async fn add_mood(state: State<'_, AppState>, name: String) -> CmdResult<Mood> {
-    let name = name.trim().to_string();
-    if name.is_empty() || name.chars().count() > 40 {
-        return Err("El nombre del mood debe tener entre 1 y 40 caracteres".into());
-    }
+    let name = mood_name(&name)?;
     sqlx::query("INSERT OR IGNORE INTO moods (name) VALUES (?1)")
         .bind(&name)
         .execute(&state.pool)
         .await
         .map_err(err)?;
-    sqlx::query_as::<_, Mood>("SELECT id, name FROM moods WHERE name = ?1")
+    sqlx::query_as::<_, Mood>(AssertSqlSafe(format!("{MOOD_SELECT} WHERE m.name = ?1")))
         .bind(&name)
         .fetch_one(&state.pool)
         .await
         .map_err(err)
+}
+
+async fn rename(pool: &SqlitePool, id: i64, name: &str) -> CmdResult<()> {
+    let name = mood_name(name)?;
+    sqlx::query("UPDATE moods SET name = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(&name)
+        .execute(pool)
+        .await
+        .map_err(|e| match e {
+            sqlx::Error::Database(db) if db.is_unique_violation() => format!("Ya tienes un mood llamado «{name}»"),
+            other => other.to_string(),
+        })?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn rename_mood(state: State<'_, AppState>, id: i64, name: String) -> CmdResult<()> {
+    rename(&state.pool, id, &name).await
+}
+
+/// Borra el mood; los discos no se tocan, solo pierden esa etiqueta.
+#[tauri::command]
+pub async fn delete_mood(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    sqlx::query("DELETE FROM moods WHERE id = ?1")
+        .bind(id)
+        .execute(&state.pool)
+        .await
+        .map_err(err)?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -733,6 +776,50 @@ pub async fn restore_cover(state: State<'_, AppState>, record_id: i64) -> CmdRes
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moods_rename_and_delete_keep_records() {
+        tauri::async_runtime::block_on(async {
+            let dir = std::env::temp_dir().join(format!("surco-moods-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let pool = crate::db::init(dir.join("surco.db")).await.unwrap();
+            sqlx::query("INSERT INTO records (title, artist, format_id) VALUES ('A', 'X', 1)").execute(&pool).await.unwrap();
+            sqlx::query("INSERT OR IGNORE INTO moods (name) VALUES ('Domingo'), ('Noche')").execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO record_moods SELECT 1, id FROM moods").execute(&pool).await.unwrap();
+
+            let id = |name: &'static str| {
+                let pool = pool.clone();
+                async move {
+                    sqlx::query_scalar::<_, i64>("SELECT id FROM moods WHERE name = ?1")
+                        .bind(name)
+                        .fetch_one(&pool)
+                        .await
+                        .unwrap()
+                }
+            };
+            let domingo = id("Domingo").await;
+            assert!(rename(&pool, domingo, "  ").await.is_err());
+            assert_eq!(rename(&pool, domingo, "noche").await.unwrap_err(), "Ya tienes un mood llamado «noche»");
+            rename(&pool, domingo, "  Domingo   lento ").await.unwrap();
+            let m: Mood = sqlx::query_as(AssertSqlSafe(format!("{MOOD_SELECT} WHERE m.id = ?1")))
+                .bind(domingo)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!((m.name.as_str(), m.record_count), ("Domingo lento", 1));
+
+            let links = || async {
+                sqlx::query_scalar::<_, i64>("SELECT count(*) FROM record_moods").fetch_one(&pool).await.unwrap()
+            };
+            let before = links().await;
+            sqlx::query("DELETE FROM moods WHERE id = ?1").bind(domingo).execute(&pool).await.unwrap();
+            let records: i64 = sqlx::query_scalar("SELECT count(*) FROM records").fetch_one(&pool).await.unwrap();
+            assert_eq!((links().await, records), (before - 1, 1), "el disco sigue, solo pierde ese mood");
+            pool.close().await;
+            let _ = std::fs::remove_dir_all(dir);
+        });
+    }
 
     #[test]
     fn pick_prefers_records_at_home_and_not_just_played() {

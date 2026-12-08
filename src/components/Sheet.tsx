@@ -33,7 +33,8 @@ export function Sheet({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
+      // Ocupa solo el área visible: con el teclado del móvil abierto, la hoja queda encima de él.
+      className="fixed inset-x-0 top-(--vv-top,0px) z-50 flex h-(--vv-height,100dvh) items-end justify-center bg-black/70 sm:items-center sm:p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -43,7 +44,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="t-sheet max-h-[90dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-neutral-800 bg-neutral-950 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-6"
+        className="t-sheet max-h-[calc(var(--vv-height,100dvh)*0.92)] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-neutral-800 bg-neutral-950 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-6"
         initial={{ y: 48, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 48, opacity: 0 }}

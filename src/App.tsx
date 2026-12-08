@@ -151,6 +151,7 @@ export default function App() {
                   profile={profile}
                   onProfileSaved={setProfile}
                   onRecordsChanged={recordsChanged}
+                  moods={moods}
                   onError={onError}
                 />
               )}

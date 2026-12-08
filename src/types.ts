@@ -16,6 +16,8 @@ export interface Format {
 export interface Mood {
   id: number;
   name: string;
+  /** Discos con este mood (colección y «Lo quiero»). */
+  recordCount: number;
 }
 
 /** Escala de estado de Goldmine (la de Discogs y las tiendas). */
