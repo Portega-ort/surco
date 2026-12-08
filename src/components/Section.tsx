@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { genreLabel, sectionTitle } from "../formats";
-import type { Format, Genre, Mood, RecordItem } from "../types";
+import type { Format, Genre, Mood, Profile, RecordItem } from "../types";
 import { FormatGlyph, HomeGlyph, WishGlyph } from "./FormatGlyph";
 import { money } from "../details";
 import { Jukebox } from "./Jukebox";
@@ -12,6 +12,7 @@ import { RecordTile } from "./RecordTile";
 import { RecordDetail } from "./RecordDetail";
 import { RecordSheet } from "./RecordSheet";
 import { ConfirmSheet } from "./Sheet";
+import { Avatar } from "./Profile";
 import { FormatCards, ForgottenShelf, LoanedShelf, RecentShelf, collectionSummary } from "./Overview";
 import { BulkSheet } from "./BulkSheet";
 import { fold } from "../activity";
@@ -47,6 +48,8 @@ export function Section({
   wishlist = false,
   focusId = null,
   onFocused,
+  profile = null,
+  onOpenSettings,
 }: {
   format: Format | null;
   formats: Format[];
@@ -63,6 +66,9 @@ export function Section({
   /** Abrir la ficha de este disco en cuanto esté en la lista (desde el buscador). */
   focusId?: number | null;
   onFocused?: () => void;
+  /** En el inicio, el avatar lleva a Configuración. */
+  profile?: Profile | null;
+  onOpenSettings?: () => void;
 }) {
   const formatId = format?.id ?? null;
   const [moodFilter, setMoodFilter] = useState<number | null>(null);
@@ -277,6 +283,17 @@ export function Section({
         >
           + Agregar
         </button>
+        {isHome && onOpenSettings && (
+          // En el móvil, Ajustes queda al final de la barra inferior: aquí está a un toque.
+          <button
+            onClick={onOpenSettings}
+            aria-label="Configuración"
+            title="Configuración"
+            className="shrink-0 rounded-full p-0.5 ring-1 ring-neutral-800 transition-transform hover:scale-105 md:hidden"
+          >
+            <Avatar profile={profile?.name || profile?.photo ? profile : null} size={34} />
+          </button>
+        )}
       </header>
 
       {isHome && formats.length > 0 && (

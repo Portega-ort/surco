@@ -119,6 +119,8 @@ export interface Profile {
   name: string | null;
   /** "#rrggbb" del avatar. */
   color: string | null;
+  /** Foto del avatar: JPEG pequeño como data URL. */
+  photo?: string | null;
 }
 
 export interface BackupInfo {

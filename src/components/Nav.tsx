@@ -107,7 +107,7 @@ export function Sidebar({ formats, view, onNavigate, onAddFormat, onSearch, prof
               : "border-transparent hover:border-neutral-800 hover:bg-neutral-900"
           }`}
         >
-          <Avatar profile={profile?.name ? profile : null} size={30} />
+          <Avatar profile={profile?.name || profile?.photo ? profile : null} size={30} />
           <span className="min-w-0 flex-1 font-sans">
             <span className="block truncate text-sm font-medium">{profile?.name || "Tu perfil"}</span>
             <span className="t-muted block text-[11px] text-neutral-500">Configuración</span>
@@ -176,7 +176,7 @@ export function BottomBar({ formats, view, onNavigate, onAddFormat, onSearch, pr
             view === "settings" ? "text-fg" : "text-neutral-500"
           }`}
         >
-          <Avatar profile={profile?.name ? profile : null} size={26} />
+          <Avatar profile={profile?.name || profile?.photo ? profile : null} size={26} />
           Ajustes
         </button>
       </div>

@@ -51,7 +51,20 @@ export function Sheet({
         transition={{ type: "spring", damping: 30, stiffness: 340 }}
         onClick={(e) => e.stopPropagation()}
       >
-        {!hideTitle && <h2 className="t-display text-lg font-semibold">{title}</h2>}
+        {/* Siempre a mano: no hace falta bajar hasta el final de la hoja para cerrarla. */}
+        <div className="sticky top-0 z-20 mb-0 flex h-0 justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="-mt-3 -mr-3 grid h-9 w-9 place-items-center rounded-full bg-neutral-900/90 text-neutral-400 ring-1 ring-neutral-800 backdrop-blur hover:text-fg"
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+              <path d="M3.5 3.5l9 9m0-9l-9 9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        {!hideTitle && <h2 className="t-display pr-10 text-lg font-semibold">{title}</h2>}
         {children}
       </motion.div>
     </motion.div>
