@@ -123,14 +123,21 @@ async fn fetch(url: &str) -> Result<Fetched, String> {
     if resp.content_length().is_some_and(|n| n as usize > MAX_BYTES) {
         return Err("La portada es demasiado grande".into());
     }
-    let bytes = resp
-        .bytes()
+    // Por partes: si el servidor no declara el tamaño (o miente), se corta
+    // en cuanto pasa del tope en vez de cargarlo entero en memoria.
+    let mut resp = resp;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp
+        .chunk()
         .await
-        .map_err(|e| format!("No se pudo descargar la portada: {e}"))?;
-    if bytes.len() > MAX_BYTES {
-        return Err("La portada es demasiado grande".into());
+        .map_err(|e| format!("No se pudo descargar la portada: {e}"))?
+    {
+        if bytes.len() + chunk.len() > MAX_BYTES {
+            return Err("La portada es demasiado grande".into());
+        }
+        bytes.extend_from_slice(&chunk);
     }
-    Ok(Fetched::Image(bytes.to_vec(), ext))
+    Ok(Fetched::Image(bytes, ext))
 }
 
 fn remove_file(dir: &Path, name: Option<String>) {

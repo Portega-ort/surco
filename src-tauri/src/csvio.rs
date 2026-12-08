@@ -120,6 +120,32 @@ fn split_list(s: &str) -> Vec<String> {
 }
 
 /// Lee el CSV. Devuelve el origen y cada fila (o por qué no se pudo leer).
+/// Excel, Numbers y LibreOffice ejecutan como fórmula una celda que empieza
+/// por `=`, `+`, `-` o `@` (o por tabulador o retorno de carro, que algunos
+/// ignoran antes de mirar). Un título así, venido por ejemplo de un CSV de
+/// Discogs, podría abrir enlaces o sacar datos al abrir el archivo. Con un
+/// apóstrofo delante la hoja lo muestra como texto (y el apóstrofo no se ve).
+const FORMULA_START: [char; 6] = ['=', '+', '-', '@', '\t', '\r'];
+
+fn protect(v: String) -> String {
+    if v.starts_with(FORMULA_START) {
+        format!("'{v}")
+    } else {
+        v
+    }
+}
+
+/// Lo contrario de [`protect`], al leer un CSV de Surco.
+fn unprotect(v: &str) -> &str {
+    match v.strip_prefix('\'') {
+        Some(rest) if rest.starts_with(FORMULA_START) => rest,
+        _ => v,
+    }
+}
+
+/// Más que esto no es una colección: probablemente no es el archivo correcto.
+const MAX_CSV_BYTES: u64 = 50 * 1024 * 1024;
+
 fn parse(bytes: &[u8]) -> Result<(Source, Vec<Result<Row, String>>), String> {
     let text = String::from_utf8_lossy(bytes);
     let text = text.trim_start_matches('\u{feff}');
@@ -154,7 +180,11 @@ fn parse(bytes: &[u8]) -> Result<(Source, Vec<Result<Row, String>>), String> {
             rows.push(Err(format!("Fila {line}: no se pudo leer")));
             continue;
         };
-        let get = |name: &str| col(name).and_then(|c| rec.get(c)).unwrap_or("").trim().to_string();
+        let get = |name: &str| {
+            let v = col(name).and_then(|c| rec.get(c)).unwrap_or("");
+            let v = if source == Source::Surco { unprotect(v) } else { v };
+            v.trim().to_string()
+        };
         let row = match source {
             Source::Surco => read_surco(&get),
             Source::Discogs => read_discogs(&get),
@@ -338,6 +368,10 @@ struct Plan {
 }
 
 async fn plan(pool: &SqlitePool, path: &Path) -> Result<Plan, String> {
+    let size = std::fs::metadata(path).map_err(|e| format!("No se pudo abrir el archivo: {e}"))?.len();
+    if size > MAX_CSV_BYTES {
+        return Err("El archivo es demasiado grande para ser un CSV de colección (más de 50 MB)".into());
+    }
     let bytes = std::fs::read(path).map_err(|e| format!("No se pudo abrir el archivo: {e}"))?;
     let (source, parsed) = parse(&bytes)?;
     let fmts = formats(pool).await.map_err(err)?;
@@ -582,7 +616,8 @@ pub async fn export(pool: &SqlitePool, dest: &Path) -> Result<usize, String> {
                 s(&r.notes),
                 if r.owned { COLLECTION } else { WISHLIST }.to_string(),
                 s(&r.mbid),
-            ])
+            ]
+            .map(protect))
             .map_err(err)?;
         }
         w.flush().map_err(err)?;
@@ -703,6 +738,19 @@ none,Nirvana (2),Nevermind,DGC,\"CD, Album\",,1991-09-24,91011,Uncategorized,202
     }
 
     #[test]
+    fn neutralizes_formulas_and_undoes_it() {
+        for v in ["=1+1", "+34 600", "-5", "@SUM(A1)", "\tx", "\r=1"] {
+            let p = protect(v.to_string());
+            assert!(p.starts_with('\''), "{v:?}");
+            assert_eq!(unprotect(&p), v);
+        }
+        for v in ["Kind of Blue", "'Round Midnight", "1999", ""] {
+            assert_eq!(protect(v.to_string()), v);
+            assert_eq!(unprotect(v), v, "un apóstrofo normal se respeta");
+        }
+    }
+
+    #[test]
     fn shapes_from_names() {
         assert_eq!(shape_of("2xLP, Album, RE"), "vinyl");
         assert_eq!(shape_of("7\", Single"), "vinyl");
@@ -722,13 +770,15 @@ none,Nirvana (2),Nevermind,DGC,\"CD, Album\",,1991-09-24,91011,Uncategorized,202
             sqlx::query("INSERT INTO formats (name, shape) VALUES ('MiniDisc', 'other')").execute(&pool).await.unwrap();
             sqlx::query("INSERT INTO records (title, artist, format_id, owned, label, media_condition) VALUES ('Kind of Blue', 'Miles Davis', 1, 1, 'Columbia', 'VG+')")
                 .execute(&pool).await.unwrap();
-            sqlx::query("INSERT INTO records (title, artist, format_id, owned) VALUES ('Raro', 'Alguien', (SELECT id FROM formats WHERE name = 'MiniDisc'), 0)")
+            sqlx::query("INSERT INTO records (title, artist, format_id, owned) VALUES ('Raro', '=HYPERLINK(\"https://x\")', (SELECT id FROM formats WHERE name = 'MiniDisc'), 0)")
                 .execute(&pool).await.unwrap();
             sqlx::query("INSERT INTO moods (name) VALUES ('Domingo')").execute(&pool).await.unwrap();
             sqlx::query("INSERT INTO record_moods SELECT 1, id FROM moods WHERE name = 'Domingo'").execute(&pool).await.unwrap();
 
             let file = dir.join("export.csv");
             assert_eq!(export(&pool, &file).await.unwrap(), 2);
+            let text = std::fs::read_to_string(&file).unwrap();
+            assert!(text.contains("'=HYPERLINK"), "la fórmula sale como texto: {text}");
 
             // Otra colección vacía: importa los dos, crea MiniDisc y el mood.
             let other = crate::db::init(dir.join("b.db")).await.unwrap();
@@ -738,6 +788,7 @@ none,Nirvana (2),Nevermind,DGC,\"CD, Album\",,1991-09-24,91011,Uncategorized,202
                 if row.title == "Raro" {
                     assert_eq!(format.as_ref().unwrap_err().0, "MiniDisc");
                     assert_eq!(row.owned, Some(false));
+                    assert_eq!(row.artist, "=HYPERLINK(\"https://x\")", "al reimportar se quita el apóstrofo");
                 }
             }
             pool.close().await;
