@@ -127,8 +127,8 @@ impl Details {
     /// Añade los 10 valores a una consulta, en el orden de SQL_COLUMNS.
     pub fn bind<'q>(
         &'q self,
-        q: Query<'q, Sqlite, SqliteArguments<'q>>,
-    ) -> Query<'q, Sqlite, SqliteArguments<'q>> {
+        q: Query<'q, Sqlite, SqliteArguments>,
+    ) -> Query<'q, Sqlite, SqliteArguments> {
         q.bind(&self.label)
             .bind(&self.catalog_number)
             .bind(&self.country)

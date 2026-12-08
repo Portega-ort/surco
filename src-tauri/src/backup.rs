@@ -141,7 +141,9 @@ fn temp_in(dir: &Path, ext: &str) -> PathBuf {
 pub async fn export(pool: &SqlitePool, data_dir: &Path, dest: &Path, version: &str) -> Result<BackupInfo, String> {
     let tmp_db = temp_in(data_dir, "db");
     let path = tmp_db.to_str().ok_or("La ruta tiene caracteres no válidos")?;
-    sqlx::query(&format!("VACUUM INTO '{}'", path.replace('\'', "''")))
+    // La ruta va como parámetro, nunca dentro del texto SQL.
+    sqlx::query("VACUUM INTO ?1")
+        .bind(path)
         .execute(pool)
         .await
         .map_err(|x| e("No se pudo copiar la colección", x))?;

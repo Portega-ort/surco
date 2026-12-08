@@ -9,6 +9,7 @@
 //! Antes de importar se muestra un resumen (`preview_import`); los discos que
 //! ya están (mismo título, artista y formato, o mismo código de barras) se saltan.
 
+use sqlx::AssertSqlSafe;
 use crate::commands::{clean_genres, save_genres};
 use crate::details::{self, Details};
 use crate::AppState;
@@ -507,7 +508,8 @@ async fn import(pool: &SqlitePool, path: &Path, destination: Destination) -> Res
             .mbid
             .as_ref()
             .map(|m| format!("https://coverartarchive.org/release/{m}/front-500"));
-        let q = sqlx::query(&insert)
+        // Columnas fijas del programa; los datos del CSV van como parámetros.
+        let q = sqlx::query(AssertSqlSafe(insert.clone()))
             .bind(&row.title)
             .bind(&row.artist)
             .bind(row.year)
@@ -586,7 +588,8 @@ pub async fn export(pool: &SqlitePool, dest: &Path) -> Result<usize, String> {
          ORDER BY r.owned DESC, r.artist COLLATE NOCASE, r.year, r.title COLLATE NOCASE",
         details::SQL_COLUMNS.split(", ").map(|c| format!("r.{c}")).collect::<Vec<_>>().join(", ")
     );
-    let rows: Vec<ExportRow> = sqlx::query_as(&sql).fetch_all(pool).await.map_err(err)?;
+    // Columnas fijas del programa, sin datos.
+    let rows: Vec<ExportRow> = sqlx::query_as(AssertSqlSafe(sql)).fetch_all(pool).await.map_err(err)?;
 
     let mut out: Vec<u8> = "\u{feff}".as_bytes().to_vec(); // BOM: Excel lee bien los acentos
     {

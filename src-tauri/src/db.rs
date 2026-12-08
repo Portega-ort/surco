@@ -1,4 +1,5 @@
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
+use sqlx::AssertSqlSafe;
 use sqlx::SqlitePool;
 use std::path::PathBuf;
 
@@ -46,10 +47,29 @@ async fn ensure_record_columns(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     for (name, decl) in crate::details::COLUMNS {
         if !existing.iter().any(|c| c == name) {
             // Nombres y tipos fijos del programa, nunca del usuario.
-            sqlx::query(&format!("ALTER TABLE records ADD COLUMN {name} {decl}"))
+            sqlx::query(AssertSqlSafe(format!("ALTER TABLE records ADD COLUMN {name} {decl}")))
                 .execute(pool)
                 .await?;
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Abre una copia de una colección real (SURCO_DB=/ruta/a/surco.db):
+    /// comprueba que las migraciones ya aplicadas siguen reconociéndose.
+    #[test]
+    #[ignore]
+    fn opens_an_existing_collection() {
+        let path = std::env::var("SURCO_DB").expect("SURCO_DB");
+        tauri::async_runtime::block_on(async {
+            let pool = init(path.into()).await.unwrap();
+            let n: i64 = sqlx::query_scalar("SELECT count(*) FROM records").fetch_one(&pool).await.unwrap();
+            println!("discos: {n}");
+            pool.close().await;
+        });
+    }
 }

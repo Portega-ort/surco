@@ -1,4 +1,5 @@
 use crate::covers;
+use sqlx::AssertSqlSafe;
 use crate::details::{self, Details};
 use crate::musicbrainz::{self, Candidate};
 use crate::AppState;
@@ -174,7 +175,9 @@ async fn fetch(pool: &SqlitePool, f: Filter, random: bool) -> Result<Vec<Record>
             .collect::<Vec<_>>()
             .join(", ")
     );
-    let rows = sqlx::query_as::<_, RecordRow>(&sql)
+    // SQL armado solo con nombres de columna fijos del programa (details::SQL_COLUMNS);
+    // los datos van siempre como parámetros (?n).
+    let rows = sqlx::query_as::<_, RecordRow>(AssertSqlSafe(sql))
         .bind(f.mood_id)
         .bind(f.format_id)
         .bind(f.genre_id)
@@ -274,7 +277,9 @@ pub async fn add_record(state: State<'_, AppState>, rec: NewRecord) -> CmdResult
         details::SQL_COLUMNS,
         (10..10 + details::COUNT).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ")
     );
-    let q = sqlx::query(&sql)
+    // SQL armado solo con nombres de columna fijos del programa (details::SQL_COLUMNS);
+    // los datos van siempre como parámetros (?n).
+    let q = sqlx::query(AssertSqlSafe(sql))
     .bind(title)
     .bind(artist)
     .bind(rec.year)
@@ -329,7 +334,9 @@ pub async fn update_record(state: State<'_, AppState>, id: i64, rec: NewRecord) 
                 mbid = ?7, cover_url = ?8, notes = ?9, owned = ?10, {sets}
          WHERE id = ?1"
     );
-    let q = sqlx::query(&sql)
+    // SQL armado solo con nombres de columna fijos del programa (details::SQL_COLUMNS);
+    // los datos van siempre como parámetros (?n).
+    let q = sqlx::query(AssertSqlSafe(sql))
     .bind(id)
     .bind(title)
     .bind(artist)
@@ -573,7 +580,8 @@ const FORMAT_SELECT: &str = "SELECT f.id, f.name, f.shape, f.builtin,
 #[tauri::command]
 pub async fn list_formats(state: State<'_, AppState>) -> CmdResult<Vec<Format>> {
     let sql = format!("{FORMAT_SELECT} ORDER BY f.position, f.name COLLATE NOCASE");
-    sqlx::query_as::<_, Format>(&sql)
+    // Solo constantes del programa.
+    sqlx::query_as::<_, Format>(AssertSqlSafe(sql))
         .fetch_all(&state.pool)
         .await
         .map_err(err)
@@ -605,7 +613,8 @@ pub async fn add_format(
             other => other.to_string(),
         })?;
     let sql = format!("{FORMAT_SELECT} WHERE f.id = ?1");
-    sqlx::query_as::<_, Format>(&sql)
+    // Solo constantes del programa.
+    sqlx::query_as::<_, Format>(AssertSqlSafe(sql))
         .bind(res.last_insert_rowid())
         .fetch_one(&state.pool)
         .await
@@ -732,7 +741,7 @@ mod tests {
                 details::SQL_COLUMNS,
                 (1..=details::COUNT).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ")
             );
-            det.bind(sqlx::query(&sql)).execute(&pool).await.unwrap();
+            det.bind(sqlx::query(AssertSqlSafe(sql))).execute(&pool).await.unwrap();
 
             let all = |owned| Filter { mood_id: None, format_id: None, genre_id: None, owned };
             assert!(fetch(&pool, all(true), false).await.unwrap().is_empty(), "no está en la colección");

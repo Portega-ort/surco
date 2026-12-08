@@ -128,7 +128,9 @@ async fn copy_inner(pool: &SqlitePool, from: &Path, to: &Path) -> Result<(), Str
     // VACUUM INTO escribe una copia completa y coherente de la base abierta.
     let db_to = to.join(DB_FILE);
     let path = db_to.to_str().ok_or("La ruta tiene caracteres no válidos")?;
-    sqlx::query(&format!("VACUUM INTO '{}'", path.replace('\'', "''")))
+    // La ruta va como parámetro, nunca dentro del texto SQL.
+    sqlx::query("VACUUM INTO ?1")
+        .bind(path)
         .execute(pool)
         .await
         .map_err(|x| e("No se pudo copiar la colección", &x))?;
