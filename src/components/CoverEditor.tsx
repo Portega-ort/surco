@@ -14,7 +14,7 @@ export type CoverChange =
 /** Lado de la portada guardada: suficiente para pantallas retina, ~100 KB en JPEG. */
 const OUTPUT = 800;
 
-const isImage = (f: File | null | undefined): f is File => !!f && f.type.startsWith("image/");
+export const isImage = (f: File | null | undefined): f is File => !!f && f.type.startsWith("image/");
 
 /**
  * Portada en el formulario: vista previa y opciones para cambiarla (archivo,
@@ -199,9 +199,22 @@ export function CoverEditor({
 
 /**
  * Recorte cuadrado: se arrastra la imagen para encuadrarla y el deslizador
- * acerca. El resultado es un JPEG de 800×800.
+ * acerca. El resultado es un JPEG de `output`×`output` (800 para portadas).
  */
-function Cropper({ src, onCancel, onDone }: { src: string; onCancel: () => void; onDone: (b: Blob) => void }) {
+export function Cropper({
+  src,
+  onCancel,
+  onDone,
+  output = OUTPUT,
+  round = false,
+}: {
+  src: string;
+  onCancel: () => void;
+  onDone: (b: Blob) => void;
+  output?: number;
+  /** Muestra el recuadro como círculo (foto de perfil). */
+  round?: boolean;
+}) {
   const VIEW = 240; // lado del recuadro en pantalla
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -243,11 +256,11 @@ function Cropper({ src, onCancel, onDone }: { src: string; onCancel: () => void;
   const apply = () => {
     if (!img) return;
     const canvas = document.createElement("canvas");
-    canvas.width = OUTPUT;
-    canvas.height = OUTPUT;
+    canvas.width = output;
+    canvas.height = output;
     const ctx = canvas.getContext("2d");
     if (!ctx) return setError("No se pudo procesar la imagen.");
-    const k = OUTPUT / VIEW;
+    const k = output / VIEW;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, left * k, top * k, dw * k, dh * k);
     canvas.toBlob((b) => (b ? onDone(b) : setError("No se pudo procesar la imagen.")), "image/jpeg", 0.88);
@@ -256,7 +269,7 @@ function Cropper({ src, onCancel, onDone }: { src: string; onCancel: () => void;
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
       <div
-        className="relative cursor-grab touch-none overflow-hidden rounded-lg bg-black ring-1 ring-white/10 active:cursor-grabbing"
+        className={`relative cursor-grab touch-none overflow-hidden ${round ? "rounded-full" : "rounded-lg"} bg-black ring-1 ring-white/10 active:cursor-grabbing`}
         style={{ width: VIEW, height: VIEW }}
         onPointerDown={down}
         onPointerMove={move}

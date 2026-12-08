@@ -33,7 +33,8 @@ export function Sheet({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
+      // Ocupa solo el área visible: con el teclado del móvil abierto, la hoja queda encima de él.
+      className="fixed inset-x-0 top-(--vv-top,0px) z-50 flex h-(--vv-height,100dvh) items-end justify-center bg-black/70 sm:items-center sm:p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -43,14 +44,27 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="t-sheet max-h-[90dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-neutral-800 bg-neutral-950 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-6"
+        className="t-sheet max-h-[calc(var(--vv-height,100dvh)*0.92)] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-neutral-800 bg-neutral-950 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-6"
         initial={{ y: 48, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 48, opacity: 0 }}
         transition={{ type: "spring", damping: 30, stiffness: 340 }}
         onClick={(e) => e.stopPropagation()}
       >
-        {!hideTitle && <h2 className="t-display text-lg font-semibold">{title}</h2>}
+        {/* Siempre a mano: no hace falta bajar hasta el final de la hoja para cerrarla. */}
+        <div className="sticky top-0 z-20 mb-0 flex h-0 justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="-mt-3 -mr-3 grid h-9 w-9 place-items-center rounded-full bg-neutral-900/90 text-neutral-400 ring-1 ring-neutral-800 backdrop-blur hover:text-fg"
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+              <path d="M3.5 3.5l9 9m0-9l-9 9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        {!hideTitle && <h2 className="t-display pr-10 text-lg font-semibold">{title}</h2>}
         {children}
       </motion.div>
     </motion.div>

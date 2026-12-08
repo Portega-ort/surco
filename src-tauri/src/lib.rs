@@ -74,6 +74,8 @@ pub fn run() {
             commands::list_moods,
             commands::add_mood,
             commands::set_record_moods,
+            commands::rename_mood,
+            commands::delete_mood,
             commands::lookup_barcode,
             commands::search_releases,
             commands::is_mobile,

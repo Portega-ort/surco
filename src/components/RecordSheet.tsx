@@ -10,7 +10,10 @@ import { lastCurrency, rememberCurrency } from "../details";
 import { Sheet, ghostButton, inputClass, primaryButton } from "./Sheet";
 
 // El lector de códigos pesa ~450 KB: solo se descarga al abrir la cámara.
-const BarcodeCamera = lazy(() => import("./BarcodeCamera").then((m) => ({ default: m.BarcodeCamera })));
+// En el móvil se usa el escáner nativo: el de webcam (~480 KB) ni se incluye en el paquete.
+const BarcodeCamera = __MOBILE__
+  ? null
+  : lazy(() => import("./BarcodeCamera").then((m) => ({ default: m.BarcodeCamera })));
 
 /** Agregar un disco nuevo o, si recibe `record`, editar uno existente. */
 export function RecordSheet({
@@ -303,7 +306,7 @@ export function RecordSheet({
         </button>
       </div>
       <AnimatePresence>
-        {scanning && (
+        {scanning && BarcodeCamera && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}

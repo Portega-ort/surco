@@ -5,6 +5,7 @@ import "@fontsource/anton/400.css";
 import "@fontsource-variable/work-sans";
 import "./index.css";
 import "./theme"; // aplica claro/oscuro antes del primer render
+import "./viewport"; // área visible con el teclado del móvil abierto
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

@@ -48,6 +48,9 @@ export const api = {
   listMoods: () => invoke<Mood[]>("list_moods"),
 
   addMood: (name: string) => invoke<Mood>("add_mood", { name }),
+  renameMood: (id: number, name: string) => invoke<void>("rename_mood", { id, name }),
+  /** Los discos se quedan; solo pierden esa etiqueta. */
+  deleteMood: (id: number) => invoke<void>("delete_mood", { id }),
 
   setRecordMoods: (recordId: number, moodIds: number[]) =>
     invoke<void>("set_record_moods", { recordId, moodIds }),

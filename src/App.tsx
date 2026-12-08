@@ -151,6 +151,7 @@ export default function App() {
                   profile={profile}
                   onProfileSaved={setProfile}
                   onRecordsChanged={recordsChanged}
+                  moods={moods}
                   onError={onError}
                 />
               )}
@@ -174,6 +175,8 @@ export default function App() {
               )}
               {(view === "home" || current) && (
                 <Section
+                  profile={profile}
+                  onOpenSettings={() => navigate("settings")}
                   focusId={focusId}
                   onFocused={clearFocus}
                   format={current}

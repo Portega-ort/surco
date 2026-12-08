@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { THEMES, useTheme } from "../theme";
-import type { BackupInfo, BackupStatus, ImportPreview, Profile, StorageInfo } from "../types";
+import type { BackupInfo, BackupStatus, ImportPreview, Mood, Profile, StorageInfo } from "../types";
+import { MoodManager } from "./MoodManager";
 import { Avatar, ProfileFields } from "./Profile";
 import { Sheet, ghostButton, primaryButton } from "./Sheet";
 import { ThemePicker, ThemeToggle } from "./ThemeToggle";
@@ -33,12 +34,14 @@ export function Settings({
   profile,
   onProfileSaved,
   onRecordsChanged,
+  moods,
   onError,
 }: {
   profile: Profile | null;
   onProfileSaved: (p: Profile) => void;
   /** Tras importar: recarga contadores y descarga las portadas pendientes. */
-  onRecordsChanged: () => void;
+  onRecordsChanged: () => Promise<void>;
+  moods: Mood[];
   onError: (e: unknown) => void;
 }) {
   const { name: themeName } = useTheme();
@@ -77,7 +80,10 @@ export function Settings({
     getVersion().then(setVersion).catch(() => {});
   }, [loadStorage]);
 
-  const dirty = (draft.name ?? "") !== (profile?.name ?? "") || draft.color !== profile?.color;
+  const dirty =
+    (draft.name ?? "") !== (profile?.name ?? "") ||
+    draft.color !== profile?.color ||
+    (draft.photo ?? null) !== (profile?.photo ?? null);
 
   const saveProfile = async () => {
     try {
@@ -223,7 +229,7 @@ export function Settings({
     <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6">
       <header className="t-header flex items-center gap-4">
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-          <Avatar profile={profile?.name ? profile : null} size={56} />
+          <Avatar profile={profile?.name || profile?.photo ? profile : null} size={56} />
         </motion.div>
         <div className="min-w-0">
           <h1 className="t-h1 truncate text-2xl font-semibold tracking-tight">Configuración</h1>
@@ -268,6 +274,10 @@ export function Settings({
             <ThemeToggle layoutId="theme-toggle-settings" />
           </div>
         </div>
+      </Block>
+
+      <Block title="Moods" delay={0.075}>
+        <MoodManager moods={moods} onChanged={onRecordsChanged} />
       </Block>
 
       <Block title="Almacenamiento" delay={0.1}>

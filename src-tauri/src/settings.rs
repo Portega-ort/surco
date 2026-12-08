@@ -23,6 +23,21 @@ pub struct Profile {
     pub name: Option<String>,
     /// Color del avatar, "#rrggbb".
     pub color: Option<String>,
+    /// Foto del avatar: JPEG pequeño (256×256) como "data:image/jpeg;base64,…".
+    #[serde(default)]
+    pub photo: Option<String>,
+}
+
+const PHOTO_PREFIX: &str = "data:image/jpeg;base64,";
+/// Un JPEG de 256×256 ocupa unos 15–40 KB; esto deja margen sin aceptar cualquier cosa.
+const MAX_PHOTO: usize = 300_000;
+
+/// Solo un JPEG en base64, y pequeño: es lo único que se guarda y se muestra.
+fn is_photo(s: &str) -> bool {
+    s.len() <= MAX_PHOTO
+        && s.strip_prefix(PHOTO_PREFIX).is_some_and(|b64| {
+            !b64.is_empty() && b64.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'='))
+        })
 }
 
 async fn get_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>, sqlx::Error> {
@@ -60,6 +75,7 @@ pub async fn get_profile(state: State<'_, AppState>) -> CmdResult<Profile> {
     Ok(Profile {
         name: get_setting(&state.pool, "profile.name").await.map_err(err)?,
         color: get_setting(&state.pool, "profile.color").await.map_err(err)?,
+        photo: get_setting(&state.pool, "profile.photo").await.map_err(err)?,
     })
 }
 
@@ -70,9 +86,13 @@ pub async fn set_profile(state: State<'_, AppState>, profile: Profile) -> CmdRes
         return Err("El nombre puede tener hasta 40 caracteres".into());
     }
     let color = profile.color.filter(|c| is_hex_color(c));
+    if profile.photo.as_deref().is_some_and(|p| !is_photo(p)) {
+        return Err("La foto no es válida".into());
+    }
     put_setting(&state.pool, "profile.name", name.as_deref()).await.map_err(err)?;
     put_setting(&state.pool, "profile.color", color.as_deref()).await.map_err(err)?;
-    Ok(Profile { name, color })
+    put_setting(&state.pool, "profile.photo", profile.photo.as_deref()).await.map_err(err)?;
+    Ok(Profile { name, color, photo: profile.photo })
 }
 
 // ---------- Carpeta de datos ----------
@@ -304,7 +324,16 @@ pub async fn run_auto_backup(pool: SqlitePool, data_dir: std::path::PathBuf, ver
 
 #[cfg(test)]
 mod tests {
-    use super::is_hex_color;
+    use super::{is_hex_color, is_photo};
+
+    #[test]
+    fn validates_photos() {
+        assert!(is_photo("data:image/jpeg;base64,/9j/4AAQSkZJRg=="));
+        assert!(!is_photo("data:image/jpeg;base64,"));
+        assert!(!is_photo("data:image/svg+xml;base64,PHN2Zz4="));
+        assert!(!is_photo("data:image/jpeg;base64,<script>"));
+        assert!(!is_photo(&format!("data:image/jpeg;base64,{}", "A".repeat(400_000))));
+    }
 
     #[test]
     fn validates_colors() {

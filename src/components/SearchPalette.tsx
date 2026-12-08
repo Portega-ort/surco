@@ -124,7 +124,7 @@ export function SearchPalette({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -8, scale: 0.98 }}
         transition={{ type: "spring", damping: 28, stiffness: 380 }}
-        className="t-sheet flex max-h-[75dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 shadow-2xl"
+        className="t-sheet flex max-h-[calc(var(--vv-height,100dvh)*0.75)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 shadow-2xl"
       >
         <label className="flex items-center gap-3 border-b border-neutral-800 px-4">
           <span aria-hidden className="text-lg text-neutral-500">
