@@ -11,6 +11,7 @@ import {
 import { preferFresh } from "../activity";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { api } from "../api";
+import { useBack } from "../back";
 import { genreLabel, sectionTitle, shapeAccent } from "../formats";
 import type { Format, Genre, Mood, RecordItem, Shape } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
@@ -180,6 +181,10 @@ export function Jukebox({
     setPool(null);
     setFormatId(id);
   };
+
+  // "Atrás" del móvil: igual que Esc, primero vuelve de los resultados y luego cierra.
+  useBack(true, onClose);
+  useBack(phase === "results", () => setPhase("idle"));
 
   // Teclado: espacio gira, 1-3 vuelve a sortear una opción, Esc vuelve o cierra.
   useEffect(() => {

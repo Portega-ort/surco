@@ -1,6 +1,7 @@
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { useBack } from "./back";
 import { RecordSheet } from "./components/RecordSheet";
 import { FormatSheet } from "./components/FormatSheet";
 import { CoversBanner } from "./components/CoversBanner";
@@ -98,9 +99,12 @@ export default function App() {
   }, [view, formats, current]);
 
   const navigate = (v: View) => {
+    // Tocar la pestaña en la que ya estás sube suavemente hasta arriba.
+    document.getElementById("main")?.scrollTo({ top: 0, behavior: v === view ? "smooth" : "auto" });
     setView(v);
-    document.getElementById("main")?.scrollTo({ top: 0 });
   };
+  // Desde cualquier pestaña, "atrás" vuelve al inicio; en el inicio, sale de la app.
+  useBack(view !== "home", () => navigate("home"));
 
   const openFromSearch = (r: RecordItem) => {
     setSearching(false);

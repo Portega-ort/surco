@@ -6,7 +6,7 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import { useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { shapeAccent } from "../formats";
 import type { Format, RecordItem, Shape } from "../types";
 import { FormatGlyph } from "./FormatGlyph";
@@ -25,6 +25,7 @@ export function RecordTile({
   showFormat,
   index,
   onOpen,
+  onLongPress,
   selected,
 }: {
   record: RecordItem;
@@ -34,6 +35,8 @@ export function RecordTile({
   index: number;
   /** Abre la ficha o, al seleccionar, marca o desmarca el disco. */
   onOpen: () => void;
+  /** Mantener pulsado (táctil): empezar a seleccionar con este disco. */
+  onLongPress?: () => void;
   /** undefined = no se está seleccionando. */
   selected?: boolean;
 }) {
@@ -53,7 +56,26 @@ export function RecordTile({
   const gy = useTransform(py, (v) => `${v * 100}%`);
   const glare = useMotionTemplate`radial-gradient(circle at ${gx} ${gy}, rgba(255,255,255,0.38), rgba(255,255,255,0.06) 35%, transparent 60%)`;
 
+  // Pulsación larga: un temporizador que se cancela si el dedo se levanta o se mueve (está desplazando).
+  const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
+  const cancelPress = () => {
+    if (press.current) clearTimeout(press.current.timer);
+  };
+  const down = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "touch" || !onLongPress) return;
+    cancelPress();
+    const p = { timer: 0, x: e.clientX, y: e.clientY, fired: false };
+    p.timer = window.setTimeout(() => {
+      p.fired = true;
+      navigator.vibrate?.(12);
+      onLongPress();
+    }, 450);
+    press.current = p;
+  };
+
   const move = (e: PointerEvent<HTMLElement>) => {
+    const p = press.current;
+    if (p && !p.fired && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress();
     if (reduce || e.pointerType === "touch") return;
     const r = e.currentTarget.getBoundingClientRect();
     px.set((e.clientX - r.left) / r.width);
@@ -87,7 +109,15 @@ export function RecordTile({
       className={`relative [perspective:900px] ${hover ? "z-20" : "z-0"}`}
     >
       <motion.button
-        onClick={onOpen}
+        onClick={() => {
+          // Tras una pulsación larga, el "click" que llega al soltar no debe deshacerla.
+          if (press.current?.fired) press.current = null;
+          else onOpen();
+        }}
+        onPointerDown={down}
+        onPointerUp={cancelPress}
+        onPointerCancel={cancelPress}
+        onContextMenu={(e) => onLongPress && e.preventDefault()}
         onPointerMove={move}
         onPointerEnter={enter}
         onPointerLeave={leave}
@@ -95,7 +125,7 @@ export function RecordTile({
         aria-label={selecting ? `Seleccionar ${record.title}, de ${record.artist}` : `Abrir ${record.title}, de ${record.artist}`}
         aria-pressed={selecting ? selected : undefined}
         style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
-        className="t-cover group relative block aspect-square w-full rounded-[5px] outline-none"
+        className="t-cover group relative block aspect-square w-full touch-manipulation select-none rounded-[5px] outline-none [-webkit-touch-callout:none]"
       >
         <Peek shape={shape} out={hover} />
 

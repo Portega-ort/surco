@@ -1,5 +1,6 @@
-import { motion } from "motion/react";
+import { motion, useDragControls } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
+import { useBack } from "../back";
 
 export const inputClass =
   "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base outline-none focus:border-(--accent) sm:text-sm";
@@ -30,6 +31,8 @@ export function Sheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  useBack(true, onClose); // el gesto o botón "atrás" del móvil la cierra
+  const drag = useDragControls();
 
   return (
     <motion.div
@@ -50,9 +53,23 @@ export function Sheet({
         exit={{ y: 48, opacity: 0 }}
         transition={{ type: "spring", damping: 30, stiffness: 340 }}
         onClick={(e) => e.stopPropagation()}
+        // Arrastrar la barrita hacia abajo la cierra; si no llega, vuelve a su sitio.
+        drag="y"
+        dragListener={false}
+        dragControls={drag}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 1 }}
+        onDragEnd={(_, info) => (info.offset.y > 120 || info.velocity.y > 600) && onClose()}
       >
         {/* Siempre a mano: no hace falta bajar hasta el final de la hoja para cerrarla. */}
         <div className="sticky top-0 z-20 mb-0 flex h-0 justify-end">
+          <div
+            aria-hidden
+            onPointerDown={(e) => drag.start(e)}
+            className="absolute -top-5 left-1/2 flex h-8 w-28 -translate-x-1/2 cursor-grab touch-none items-center justify-center active:cursor-grabbing sm:hidden"
+          >
+            <span className="h-1 w-10 rounded-full bg-neutral-700" />
+          </div>
           <button
             type="button"
             onClick={onClose}

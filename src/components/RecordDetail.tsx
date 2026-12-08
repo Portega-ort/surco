@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { genreLabel, shapeAccent } from "../formats";
 import type { Format, Mood, RecordItem, Track } from "../types";
@@ -17,19 +17,7 @@ const duration = (ms: number) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 };
 
-/** Ficha de un disco: datos, moods, géneros, notas y tracklist. */
-export function RecordDetail({
-  record,
-  format,
-  moods,
-  onToggleMood,
-  onEdit,
-  onDelete,
-  onSetOwned,
-  onActivity,
-  onError,
-  onClose,
-}: {
+type DetailProps = {
   record: RecordItem;
   format: Format | undefined;
   moods: Mood[];
@@ -42,7 +30,93 @@ export function RecordDetail({
   onActivity: () => void;
   onError: (e: unknown) => void;
   onClose: () => void;
-}) {
+};
+
+/** ¿El gesto empezó en algo que ya se desliza de lado o donde se escribe? Entonces no es nuestro. */
+function ownsHorizontalGesture(target: EventTarget | null, root: Element): boolean {
+  for (let el = target instanceof Element ? target : null; el && el !== root; el = el.parentElement) {
+    if (el.matches("input, textarea, select, [contenteditable]")) return true;
+    const ox = getComputedStyle(el).overflowX;
+    if ((ox === "auto" || ox === "scroll") && el.scrollWidth > el.clientWidth) return true;
+  }
+  return false;
+}
+
+/**
+ * Ficha de un disco: datos, moods, géneros, notas y tracklist. Deslizar a los
+ * lados (o las flechas del teclado) pasa al disco anterior o siguiente de la lista.
+ */
+export function RecordDetail({
+  onPrev,
+  onNext,
+  ...props
+}: DetailProps & { onPrev?: () => void; onNext?: () => void }) {
+  const { record, onClose } = props;
+  const [dir, setDir] = useState(0); // -1 anterior, 1 siguiente: de qué lado entra el nuevo
+  const start = useRef<{ x: number; y: number } | null>(null);
+
+  const go = (d: -1 | 1) => {
+    const fn = d < 0 ? onPrev : onNext;
+    if (!fn) return;
+    setDir(d);
+    fn();
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Con otra hoja encima, o escribiendo, las flechas no son nuestras.
+      if (ownsHorizontalGesture(e.target, document.body) || document.querySelectorAll('[role="dialog"]').length > 1) return;
+      if (e.key === "ArrowLeft") go(-1);
+      else if (e.key === "ArrowRight") go(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  return (
+    <Sheet title={record.title} hideTitle onClose={onClose}>
+      <div
+        className="overflow-x-clip"
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          start.current =
+            e.touches.length === 1 && !ownsHorizontalGesture(e.target, e.currentTarget) ? { x: t.clientX, y: t.clientY } : null;
+        }}
+        onTouchEnd={(e) => {
+          const s = start.current;
+          start.current = null;
+          if (!s) return;
+          const t = e.changedTouches[0];
+          const dx = t.clientX - s.x;
+          if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(t.clientY - s.y) * 2) go(dx < 0 ? 1 : -1);
+        }}
+      >
+        {/* Cada disco tiene su propio estado (tracklist, préstamo…): la key lo reinicia al cambiar. */}
+        <motion.div
+          key={record.id}
+          initial={dir ? { opacity: 0, x: dir * 48 } : false}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ type: "spring", damping: 28, stiffness: 320 }}
+        >
+          <DetailBody {...props} />
+        </motion.div>
+      </div>
+    </Sheet>
+  );
+}
+
+function DetailBody({
+  record,
+  format,
+  moods,
+  onToggleMood,
+  onEdit,
+  onDelete,
+  onSetOwned,
+  onActivity,
+  onError,
+  onClose,
+}: DetailProps) {
   const shape = format?.shape ?? "other";
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [fetching, setFetching] = useState(false);
@@ -94,7 +168,6 @@ export function RecordDetail({
   const total = (tracks ?? []).reduce((n, t) => n + (t.lengthMs ?? 0), 0);
 
   return (
-    <Sheet title={record.title} hideTitle onClose={onClose}>
       <div style={shapeAccent(shape)} className="space-y-5">
         <header className="flex gap-4">
           {/* Tocar la portada lleva a editarla */}
@@ -282,6 +355,5 @@ export function RecordDetail({
           </button>
         </div>
       </div>
-    </Sheet>
   );
 }

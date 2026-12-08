@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fold } from "../activity";
 import { api } from "../api";
+import { useBack } from "../back";
 import { shapeAccent } from "../formats";
 import type { Format, RecordItem } from "../types";
 import { Cover } from "./Cover";
@@ -35,6 +36,7 @@ export function SearchPalette({
   const [active, setActive] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   const byId = useMemo(() => new Map(formats.map((f) => [f.id, f])), [formats]);
+  useBack(true, onClose);
 
   useEffect(() => {
     const none = { moodId: null, formatId: null, genreId: null };
